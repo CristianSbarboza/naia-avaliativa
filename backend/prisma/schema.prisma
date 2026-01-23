@@ -1,0 +1,120 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum QuestionType {
+  MULTIPLE_CHOICE
+  DISCURSIVE
+}
+
+enum BloomLevel {
+  REMEMBER
+  UNDERSTAND
+  APPLY
+  ANALYZE
+  EVALUATE
+  CREATE
+}
+
+enum Role {
+  STUDENT
+  EDUCATOR
+  ADMIN
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String
+  phone     String?
+  googleId  String?  @unique
+  password  String?
+  role      Role     @default(STUDENT)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  submissions       Submission[]
+  reinforcementPaths ReinforcementPath[]
+  assignedAssessments Assessment[] @relation("AssignedAssessments")
+  createdAssessments  Assessment[] @relation("CreatedAssessments")
+}
+
+model Assessment {
+  id          String     @id @default(uuid())
+  title       String
+  description String?
+  bannerUrl   String?
+  isPublic    Boolean    @default(false)
+  instructorId String
+  institution String?
+  course      String?
+  class       String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  instructor  User       @relation("CreatedAssessments", fields: [instructorId], references: [id])
+  assignedTo  User[]     @relation("AssignedAssessments")
+  questions   Question[]
+  submissions Submission[]
+}
+
+model Question {
+  id           String       @id @default(uuid())
+  assessmentId String
+  type         QuestionType
+  bloomLevel   BloomLevel
+  content      String
+  options      Json?        // For multiple choice: ["Op A", "Op B", ...]
+  correctAnswer String?     // For auto-grading MC, or reference for AI
+  
+  assessment   Assessment   @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  answers      Answer[]
+}
+
+model Submission {
+  id           String   @id @default(uuid())
+  userId       String
+  assessmentId String
+  score        Float?
+  feedback     String?  // Overall feedback from AI
+  createdAt    DateTime @default(now())
+
+  user         User       @relation(fields: [userId], references: [id])
+  assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  answers      Answer[]
+  reinforcementPath ReinforcementPath?
+}
+
+model Answer {
+  id           String   @id @default(uuid())
+  submissionId String
+  questionId   String
+  studentAnswer String
+  isCorrect    Boolean?
+  feedback     String?  // Individual question feedback
+
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  question     Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+}
+
+model ReinforcementPath {
+  id           String   @id @default(uuid())
+  submissionId String   @unique // One path per submission (if needed)
+  userId       String
+  content      String   // Markdown or JSON structure of the path
+  createdAt    DateTime @default(now())
+
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  user         User       @relation(fields: [userId], references: [id])
+}
