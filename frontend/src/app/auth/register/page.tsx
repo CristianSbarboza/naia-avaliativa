@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Chrome, Loader2, Eye, EyeOff } from "lucide-react"
+import { Icons } from "@/components/icons"
 import api from "@/lib/api"
 import { SuccessModal } from "@/components/ui/success-modal"
 
@@ -148,7 +149,7 @@ export default function RegisterPage() {
                     </div>
 
                     <Button variant="outline" className="w-full h-14 text-lg" size="lg" onClick={handleGoogleLogin}>
-                        <Chrome className="mr-2 h-5 w-5" />
+                        <Icons.google className="mr-2 h-5 w-5" />
                         Google
                     </Button>
                 </CardContent>

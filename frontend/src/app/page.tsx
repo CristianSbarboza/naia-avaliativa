@@ -7,9 +7,11 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { Hero } from "@/components/landing/hero"
 import { FeatureCarousel } from "@/components/landing/feature-carousel"
 import { BentoGrid } from "@/components/landing/bento-grid"
+import { ScrollReveal } from "@/components/ui/scroll-reveal"
 
 export default function Home() {
   return (
+
     <div className="min-h-screen bg-background text-foreground flex flex-col font-sans selection:bg-primary/20">
 
       {/* Navbar - Glassmorphism */}
@@ -37,30 +39,38 @@ export default function Home() {
 
       {/* Main Content */}
       <main className="flex-1 w-full pt-16">
-        <Hero />
+        <ScrollReveal>
+          <Hero />
+        </ScrollReveal>
 
-        <div id="features">
-          <FeatureCarousel />
-        </div>
+        <ScrollReveal delay={0.2}>
+          <div id="features">
+            <FeatureCarousel />
+          </div>
+        </ScrollReveal>
 
-        <BentoGrid />
+        <ScrollReveal delay={0.3}>
+          <BentoGrid />
+        </ScrollReveal>
 
         {/* CTA Section */}
-        <section className="py-24 bg-orange-50 dark:bg-orange-950/20 relative overflow-hidden">
-          <div className="container mx-auto px-6 text-center relative z-10">
-            <h2 className="text-4xl md:text-5xl font-bold mb-6">Pronto para transformar sua instituição?</h2>
-            <p className="text-xl text-muted-foreground mb-10 max-w-2xl mx-auto">
-              Junte-se a milhares de educadores que já estão economizando tempo e melhorando o ensino.
-            </p>
-            <Link href="/auth/register">
-              <Button size="lg" className="h-14 px-8 text-lg rounded-full shadow-xl bg-orange-600 hover:bg-orange-700 text-white shadow-orange-500/20">
-                Começar Agora - É Grátis
-              </Button>
-            </Link>
-          </div>
-          {/* Background decoration */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-orange-500/10 rounded-full blur-[120px] -z-0 pointer-events-none" />
-        </section>
+        <ScrollReveal delay={0.4}>
+          <section className="py-24 bg-orange-50 dark:bg-orange-950/20 relative overflow-hidden">
+            <div className="container mx-auto px-6 text-center relative z-10">
+              <h2 className="text-4xl md:text-5xl font-bold mb-6">Pronto para transformar sua instituição?</h2>
+              <p className="text-xl text-muted-foreground mb-10 max-w-2xl mx-auto">
+                Junte-se a milhares de educadores que já estão economizando tempo e melhorando o ensino.
+              </p>
+              <Link href="/auth/register">
+                <Button size="lg" className="h-14 px-8 text-lg rounded-full shadow-xl bg-orange-600 hover:bg-orange-700 text-white shadow-orange-500/20">
+                  Começar Agora - É Grátis
+                </Button>
+              </Link>
+            </div>
+            {/* Background decoration */}
+            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-orange-500/10 rounded-full blur-[120px] -z-0 pointer-events-none" />
+          </section>
+        </ScrollReveal>
       </main>
 
       {/* Footer */}
@@ -80,10 +90,8 @@ export default function Home() {
             <div>
               <h4 className="font-bold mb-4">Produto</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
-                <li><Link href="#" className="hover:text-primary transition-colors cursor-pointer">Funcionalidades</Link></li>
-                <li><Link href="#" className="hover:text-primary transition-colors cursor-pointer">Segurança</Link></li>
-                <li><Link href="#" className="hover:text-primary transition-colors cursor-pointer">Preços</Link></li>
-                <li><Link href="#" className="hover:text-primary transition-colors cursor-pointer">Roadmap</Link></li>
+                <li><Link href="/features" className="hover:text-primary transition-colors cursor-pointer">Funcionalidades</Link></li>
+                <li><Link href="/security" className="hover:text-primary transition-colors cursor-pointer">Segurança</Link></li>
               </ul>
             </div>
 
@@ -100,9 +108,9 @@ export default function Home() {
             <div>
               <h4 className="font-bold mb-4">Legal</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
-                <li><Link href="#" className="hover:text-primary transition-colors cursor-pointer">Termos de Uso</Link></li>
-                <li><Link href="#" className="hover:text-primary transition-colors cursor-pointer">Privacidade</Link></li>
-                <li><Link href="#" className="hover:text-primary transition-colors cursor-pointer">Cookies</Link></li>
+                <li><Link href="/legal/terms" className="hover:text-primary transition-colors cursor-pointer">Termos de Uso</Link></li>
+                <li><Link href="/legal/privacy" className="hover:text-primary transition-colors cursor-pointer">Privacidade</Link></li>
+                <li><Link href="/legal/cookies" className="hover:text-primary transition-colors cursor-pointer">Cookies</Link></li>
               </ul>
             </div>
           </div>
@@ -114,7 +122,7 @@ export default function Home() {
             </div>
           </div>
         </div>
-      </footer>
-    </div>
+      </footer >
+    </div >
   )
 }

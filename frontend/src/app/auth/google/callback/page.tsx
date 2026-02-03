@@ -13,7 +13,24 @@ function GoogleCallbackContent() {
 
         if (token) {
             localStorage.setItem("token", token)
-            router.push("/dashboard")
+
+            // Fetch user profile to determine role
+            import("@/lib/api").then((module) => {
+                const api = module.default
+                api.get("/auth/me")
+                    .then((res) => {
+                        const user = res.data
+                        if (user.role === 'STUDENT') {
+                            router.push("/student/dashboard")
+                        } else {
+                            router.push("/teacher/dashboard")
+                        }
+                    })
+                    .catch((err) => {
+                        console.error("Failed to fetch user profile", err)
+                        router.push("/auth/login")
+                    })
+            })
         } else {
             console.error("No token received from Google Login")
             router.push("/auth/login")

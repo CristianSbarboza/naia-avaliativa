@@ -7,7 +7,7 @@ import api from "@/lib/api"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft, CheckCircle, XCircle, FileText, BrainCircuit } from "lucide-react"
+import { ArrowLeft, CheckCircle, XCircle, FileText } from "lucide-react"
 
 export default function SubmissionReportPage() {
     const params = useParams()
@@ -31,39 +31,39 @@ export default function SubmissionReportPage() {
         }
     }
 
-    if (loading) return <div className="min-h-screen flex items-center justify-center">Carregando relatório...</div>
-    if (!submission) return <div className="p-8 text-center">Relatório não encontrado.</div>
+    if (loading) return <div className="flex items-center justify-center p-8">Carregando relatório...</div>
+    if (!submission) return <div className="p-8 text-center bg-destructive/10 text-destructive rounded-lg m-4">Relatório não encontrado.</div>
 
     return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-8">
+        <div className="space-y-6">
             {/* Header */}
-            <header className="bg-white dark:bg-slate-900 border-b p-4 sticky top-0 z-10">
-                <div className="max-w-4xl mx-auto flex items-center gap-4">
-                    <Link href="/student/dashboard">
-                        <Button variant="ghost" size="icon">
-                            <ArrowLeft className="h-5 w-5" />
-                        </Button>
-                    </Link>
-                    <div>
-                        <h1 className="font-bold text-lg leading-tight">{submission.assessment.title}</h1>
-                        <p className="text-sm text-muted-foreground">Relatório de Desempenho</p>
-                    </div>
+            <div className="flex items-center gap-4 border-b pb-4">
+                <Link href="/student/dashboard">
+                    <Button variant="ghost" size="icon">
+                        <ArrowLeft className="h-5 w-5" />
+                    </Button>
+                </Link>
+                <div>
+                    <h1 className="font-bold text-2xl leading-tight">{submission.assessment.title}</h1>
+                    <p className="text-sm text-muted-foreground">Relatório de Desempenho</p>
                 </div>
-            </header>
+            </div>
 
-            <main className="max-w-4xl mx-auto p-4 space-y-6 mt-4">
+            <main className="space-y-6">
                 {/* Score Card */}
                 <Card className="border-l-4 border-l-blue-500 overflow-hidden">
                     <div className="bg-blue-50 dark:bg-blue-950/20 p-6 flex flex-col md:flex-row items-center justify-between gap-6">
                         <div className="flex items-center gap-4">
                             <div className="h-16 w-16 bg-white rounded-full flex items-center justify-center shadow-sm dark:bg-slate-800">
-                                <span className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                                    {submission.score !== null ? submission.score.toFixed(1) : "-"}
+                                <span className="text-xl font-bold text-blue-600 dark:text-blue-400">
+                                    {submission.score !== null ? (submission.score <= 10 ? (submission.score * 10).toFixed(0) : submission.score.toFixed(0)) + "%" : "-"}
                                 </span>
                             </div>
                             <div>
-                                <h2 className="text-xl font-bold">Nota Final</h2>
-                                <p className="text-muted-foreground">Calculada pela IA</p>
+                                <h2 className="text-xl font-bold">Aproveitamento</h2>
+                                <p className="text-muted-foreground">
+                                    {submission.manualScore ? "Aproveitamento Final / Atualizado pelo educador" : "Nota Final"}
+                                </p>
                             </div>
                         </div>
                         <div className="flex gap-2">
@@ -73,23 +73,6 @@ export default function SubmissionReportPage() {
                         </div>
                     </div>
                 </Card>
-
-                {/* AI General Feedback */}
-                {submission.feedback && (
-                    <Card>
-                        <CardHeader>
-                            <div className="flex items-center gap-2">
-                                <BrainCircuit className="h-5 w-5 text-purple-600" />
-                                <CardTitle>Análise da IA</CardTitle>
-                            </div>
-                        </CardHeader>
-                        <CardContent>
-                            <div className="prose dark:prose-invert max-w-none text-muted-foreground whitespace-pre-wrap leading-relaxed bg-slate-50 dark:bg-slate-900 p-4 rounded-lg border">
-                                {submission.feedback}
-                            </div>
-                        </CardContent>
-                    </Card>
-                )}
 
                 {/* Questions Review */}
                 <div className="space-y-4">
@@ -120,6 +103,17 @@ export default function SubmissionReportPage() {
                                         </div>
                                     </div>
 
+                                    {/* Expected Answer (Now Visible to Student) */}
+                                    <div className="mt-2">
+                                        <div className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1 flex items-center gap-1">
+                                            Gabarito / Esperado
+                                            {q.type === 'MULTIPLE_CHOICE' && answer?.studentAnswer === q.correctAnswer && <Badge className="ml-2 bg-green-500 hover:bg-green-600">Correto</Badge>}
+                                        </div>
+                                        <div className="p-2 bg-yellow-50 dark:bg-yellow-900/20 rounded border border-yellow-100 dark:border-yellow-900 text-sm opacity-80">
+                                            {q.correctAnswer || "Não definido"}
+                                        </div>
+                                    </div>
+
                                     {/* Show feedback/correction if available */}
                                     {answer?.feedback && (
                                         <div className="bg-blue-50 dark:bg-blue-950/20 p-3 rounded border border-blue-100 dark:border-blue-900 text-sm">
@@ -128,8 +122,6 @@ export default function SubmissionReportPage() {
                                         </div>
                                     )}
 
-                                    {/* If multiple choice, maybe show correct answer if allowed? */}
-                                    {/* Backend filters correct answer for students, so we might not have it unless logic changed */}
                                 </CardContent>
                             </Card>
                         )

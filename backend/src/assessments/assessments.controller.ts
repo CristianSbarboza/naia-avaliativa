@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, UnauthorizedException, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, UseGuards, Req, UnauthorizedException, Query, ForbiddenException } from '@nestjs/common';
 import { AssessmentsService } from './assessments.service';
 import { AuthService } from '../auth/auth.service';
 import { CreateAssessmentDto } from './dto/create-assessment.dto';
@@ -45,10 +45,73 @@ export class AssessmentsController {
     return this.assessmentsService.getStats(req.user.userId);
   }
 
-  @Get('hierarchy')
+  @Get('hierarchy/institutions')
   @UseGuards(AuthGuard('jwt'))
-  getHierarchy(@Req() req) {
-    return this.assessmentsService.getHierarchy(req.user.userId);
+  getInstitutions(@Req() req) {
+    return this.assessmentsService.getInstitutions(req.user.userId);
+  }
+
+  @Get('hierarchy/institutions/:institution/courses')
+  @UseGuards(AuthGuard('jwt'))
+  getCourses(@Req() req, @Param('institution') institution: string) {
+    return this.assessmentsService.getCourses(req.user.userId, decodeURIComponent(institution));
+  }
+
+  @Get('hierarchy/institutions/:institution/courses/:course/classes')
+  @UseGuards(AuthGuard('jwt'))
+  getClasses(@Req() req, @Param('institution') institution: string, @Param('course') course: string) {
+    return this.assessmentsService.getClasses(req.user.userId, decodeURIComponent(institution), decodeURIComponent(course));
+  }
+
+  @Get('hierarchy/institutions/:institution/courses/:course/classes/:class/students')
+  @UseGuards(AuthGuard('jwt'))
+  getStudentsByContext(
+    @Req() req,
+    @Param('institution') institution: string,
+    @Param('course') course: string,
+    @Param('class') className: string
+  ) {
+    return this.assessmentsService.getStudentsByContext(
+      req.user.userId,
+      decodeURIComponent(institution),
+      decodeURIComponent(course),
+      decodeURIComponent(className)
+    );
+  }
+
+  @Get('hierarchy/institutions/:institution/courses/:course/classes/:class/students/:studentId/assessments')
+  @UseGuards(AuthGuard('jwt'))
+  getStudentAssessmentsByContext(
+    @Req() req,
+    @Param('institution') institution: string,
+    @Param('course') course: string,
+    @Param('class') className: string,
+    @Param('studentId') studentId: string
+  ) {
+    return this.assessmentsService.getStudentAssessmentsByContext(
+      req.user.userId,
+      studentId,
+      decodeURIComponent(institution),
+      decodeURIComponent(course),
+      decodeURIComponent(className)
+    );
+  }
+
+  @Get('report')
+  @UseGuards(AuthGuard('jwt'))
+  getReport(
+    @Req() req,
+    @Query('institution') institution: string,
+    @Query('course') course: string,
+    @Query('class') className: string,
+    @Query('studentId') studentId: string
+  ) {
+    return this.assessmentsService.getReport(req.user.userId, {
+      institution: institution ? decodeURIComponent(institution) : undefined,
+      course: course ? decodeURIComponent(course) : undefined,
+      class: className ? decodeURIComponent(className) : undefined,
+      studentId
+    });
   }
 
   @Get(':id')
@@ -86,21 +149,26 @@ export class AssessmentsController {
 
   @Post(':id/enter')
   async enter(@Param('id') id: string, @Body() enterAssessmentDto: EnterAssessmentDto) {
-    const assessment = await this.assessmentsService.findOne(id);
+    const assessment = await this.assessmentsService.findForEntry(id);
 
     if (!assessment) {
       throw new Error('Assessment not found');
     }
 
-    if (!assessment.isPublic) {
-      // Here we ideally verify if 'enterAssessmentDto.email' is allowed.
-    }
+    // Access checks are now handled via enrollment/assignment validation relative to the service logic.
+    // Legacy allowedEmails check removed.
 
-    const authResult = await this.authService.loginOrRegister(
+    const userEmail = enterAssessmentDto.email.toLowerCase();
+
+
+    const authResult = await this.authService.loginStudent(
       enterAssessmentDto.name,
       enterAssessmentDto.email,
       enterAssessmentDto.phone
     );
+
+    // Ensure user is linked to assessment
+    await this.assessmentsService.addUserToAssessment(id, authResult.user.id);
 
     return {
       token: authResult.access_token,

@@ -29,14 +29,13 @@ export function Hero() {
                         className="inline-flex items-center rounded-full border border-orange-500/30 bg-orange-500/10 px-4 py-1.5 text-sm font-semibold text-orange-600 dark:text-orange-400 mb-6 backdrop-blur-sm"
                     >
                         <Sparkles className="mr-2 h-4 w-4" />
-                        <span className="hidden sm:inline">IA Generativa 2.0</span>
-                        <span className="ml-1">para Educação</span>
+                        <span className="font-medium">Educação com IA</span>
                     </motion.div>
 
                     <h1 className="text-4xl md:text-6xl lg:text-7xl font-black tracking-tight leading-[1.1] md:leading-[1.1] bg-clip-text text-transparent bg-gradient-to-b from-foreground to-foreground/70">
-                        Avaliações Inteligentes <br className="hidden md:block" />
+                        O futuro da educação é <br className="hidden md:block" />
                         <span className="bg-clip-text text-transparent bg-gradient-to-r from-orange-500 via-orange-600 to-red-600 animate-gradient-x">
-                            com IA
+                            humano e inteligente
                         </span>
                     </h1>
 

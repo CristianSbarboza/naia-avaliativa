@@ -23,6 +23,19 @@ export function ImageUpload({ value, onChange, label = "Banner da Avaliação" }
         const file = e.target.files?.[0]
         if (!file) return
 
+        // Client-side Validation
+        const isJpeg = file.type === "image/jpeg" || file.type === "image/jpg"
+        if (!isJpeg) {
+            alert("Apenas imagens no formato JPEG são permitidas.")
+            return
+        }
+
+        const isUnderLimit = file.size <= 2 * 1024 * 1024 // 2MB
+        if (!isUnderLimit) {
+            alert("A imagem deve ter no máximo 2MB.")
+            return
+        }
+
         setIsLoading(true)
         const formData = new FormData()
         formData.append("file", file)
@@ -66,7 +79,7 @@ export function ImageUpload({ value, onChange, label = "Banner da Avaliação" }
                         type="file"
                         ref={fileInputRef}
                         className="hidden"
-                        accept="image/*"
+                        accept="image/jpeg, image/jpg"
                         onChange={handleUpload}
                     />
                     {isLoading ? (

@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Body, Req, Res, UseGuards, UnauthorizedException } from '@nestjs/common';
-import { CreateUserDto } from '../users/dto/create-user.dto';
+import { CreateEducatorDto } from './dto/create-educator.dto';
 import { AuthService } from './auth.service';
 import { AuthGuard } from '@nestjs/passport';
 
@@ -19,19 +19,32 @@ export class AuthController {
     }
 
     @Post('register')
-    async register(@Body() createUserDto: CreateUserDto) {
-        return this.authService.register(createUserDto);
+    async register(@Body() createUserDto: CreateEducatorDto) {
+        return this.authService.registerEducator(createUserDto);
     }
 
     @Post('login')
     async login(@Body() req) {
-        // Validation should be done here or use a LoginDto
-        return this.authService.validateUser(req.email, req.password)
-            .then(user => {
-                if (!user) {
-                    throw new UnauthorizedException();
-                }
-                return this.authService.login(user);
-            });
+        // Renamed Logic: Default login is for Educators
+        const user = await this.authService.validateEducator(req.email, req.password);
+        if (!user) {
+            throw new UnauthorizedException();
+        }
+        return this.authService.login(user);
+    }
+
+    @Post('login-student')
+    async loginStudent(@Body() req: { name: string, email: string, phone: string }) {
+        return this.authService.loginStudent(req.name, req.email, req.phone);
+    }
+
+    @Get('me')
+    @UseGuards(AuthGuard('jwt'))
+    async getProfile(@Req() req) {
+        const user = await this.authService.getProfile(req.user.userId, req.user.role);
+        if (!user) {
+            throw new UnauthorizedException('User not found');
+        }
+        return user;
     }
 }

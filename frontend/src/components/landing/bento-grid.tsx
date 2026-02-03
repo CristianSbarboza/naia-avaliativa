@@ -55,7 +55,10 @@ export function BentoGrid() {
                 {items.map((item, i) => (
                     <motion.div
                         key={i}
-                        whileHover={{ scale: 1.02 }}
+                        initial={{ opacity: 0, y: 20 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true, margin: "-100px" }}
+                        transition={{ duration: 0.5, delay: i * 0.1 }}
                         className={`relative overflow-hidden group rounded-3xl p-8 flex flex-col justify-between border border-border/50 hover:border-primary/50 transition-colors ${item.className}`}
                     >
                         {item.image && (

@@ -1,29 +1,23 @@
 import { Injectable, BadRequestException, UnauthorizedException, Inject, forwardRef } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { UsersService } from '../users/users.service';
+import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 
 @Injectable()
+@Injectable()
 export class AuthService {
     constructor(
-        @Inject(forwardRef(() => UsersService))
-        private usersService: UsersService,
+        private prisma: PrismaService,
         private jwtService: JwtService
     ) { }
 
-    async validateUser(email: string, pass: string): Promise<any> {
-        console.log(`Validating user: ${email}`);
-        const user: any = await this.usersService.findByEmail(email);
-        if (!user) {
-            console.log('User not found');
-            return null;
-        }
-        if (!user.password) {
-            console.log('User has no password (maybe Google auth?)');
-            return null;
-        }
+    // --- Educator Logic ---
+
+    async validateEducator(email: string, pass: string): Promise<any> {
+        const user = await this.prisma.educator.findUnique({ where: { email } });
+        if (!user || !user.password) return null;
+
         const isMatch = await bcrypt.compare(pass, user.password);
-        console.log(`Password match: ${isMatch}`);
         if (isMatch) {
             const { password, ...result } = user;
             return result;
@@ -31,43 +25,86 @@ export class AuthService {
         return null;
     }
 
-    async validateGoogleUser(details: { email: string, firstName: string, lastName: string, googleId: string, picture: string }) {
-        let user = await this.usersService.findOneByGoogleId(details.googleId);
+    async validateGoogleEducator(details: { email: string, firstName: string, lastName: string, googleId: string, picture: string }) {
+        let user = await this.prisma.educator.findUnique({ where: { googleId: details.googleId } });
         if (!user) {
-            user = await this.usersService.findByEmail(details.email);
+            user = await this.prisma.educator.findUnique({ where: { email: details.email } });
             if (user) {
-                // Link googleId to existing user
-                user = await this.usersService.update(user.id, { googleId: details.googleId });
+                user = await this.prisma.educator.update({
+                    where: { id: user.id },
+                    data: { googleId: details.googleId }
+                });
             } else {
-                // Create new user
-                user = await this.usersService.create({
-                    email: details.email,
-                    name: `${details.firstName} ${details.lastName}`,
-                    googleId: details.googleId,
-                    role: 'EDUCATOR'
-                    // picture: details.picture // Assuming User model doesn't have picture yet, ignore for now
+                user = await this.prisma.educator.create({
+                    data: {
+                        email: details.email,
+                        name: `${details.firstName} ${details.lastName}`,
+                        googleId: details.googleId,
+                        role: 'EDUCATOR'
+                    }
                 });
             }
         }
         return user;
     }
 
-    async register(userDto: any) {
-        // Check if user exists
-        const existingUser = await this.usersService.findByEmail(userDto.email);
-        if (existingUser) {
-            throw new BadRequestException('User already exists');
-        }
+    async registerEducator(userDto: any) {
+        const existingUser = await this.prisma.educator.findUnique({ where: { email: userDto.email } });
+        if (existingUser) throw new BadRequestException('User already exists');
 
         const hashedPassword = await bcrypt.hash(userDto.password, 10);
-        const user = await this.usersService.create({
-            ...userDto,
-            password: hashedPassword,
-            role: 'EDUCATOR'
+        const user = await this.prisma.educator.create({
+            data: {
+                ...userDto,
+                password: hashedPassword,
+                role: 'EDUCATOR'
+            }
         });
 
-        const { password, ...result } = user as any;
+        const { password, ...result } = user;
         return result;
+    }
+
+    // --- Student Logic (Quick Access) ---
+
+    async loginStudent(name: string, email: string, phone: string) {
+        let student = await this.prisma.student.findUnique({ where: { email } });
+
+        const normalize = (str: string) => str?.replace(/\D/g, '') || '';
+        const inputPhone = normalize(phone);
+
+        if (student) {
+            // Validate Phone
+            const storedPhone = normalize(student.phone || '');
+            if (storedPhone !== inputPhone) {
+                throw new UnauthorizedException('Dados inválidos. Verifique se o telefone corresponde ao cadastro.');
+            }
+            // Update name/socialName if needed? Maybe not on login.
+        } else {
+            // Auto-register student? 
+            // Usually students are added by educators. 
+            // If we allow self-registration here, they are orphans (no class).
+            // Let's allow it for "Public Assessments" flow or just create the record.
+            student = await this.prisma.student.create({
+                data: {
+                    email,
+                    name,
+                    phone,
+                    role: 'STUDENT'
+                }
+            });
+        }
+
+        const payload = { sub: student.id, email: student.email, role: 'STUDENT' };
+        return {
+            access_token: this.jwtService.sign(payload),
+            user: {
+                id: student.id,
+                name: student.name,
+                email: student.email,
+                role: 'STUDENT'
+            }
+        };
     }
 
     async login(user: any) {
@@ -82,40 +119,17 @@ export class AuthService {
             }
         };
     }
-
-    async loginOrRegister(name: string, email: string, phone: string) {
-        let user: any = await this.usersService.findByEmail(email);
-
-        if (user) {
-            const isMatch = await bcrypt.compare(phone, user.password || '');
-            if (!isMatch) {
-                // If the user was created via Google, they might not have a password.
-                // If they try to "login" via this quick access form, we could either:
-                // 1. Block them (force Google login) -> But user flow says "login sera email e numero".
-                // 2. Allow if phone number matches record? -> Secure enough for this context?
-                // Let's assume if password check fails, we deny.
-                throw new UnauthorizedException('Credenciais inválidas. Verifique se o e-mail e celular estão corretos.');
-            }
+    async getProfile(userId: string, role?: string) {
+        if (role === 'STUDENT') {
+            const student = await this.prisma.student.findUnique({ where: { id: userId } });
+            if (!student) return null;
+            return { ...student, role: 'STUDENT' };
         } else {
-            const hashedPassword = await bcrypt.hash(phone, 10);
-            user = await this.usersService.create({
-                email,
-                name,
-                phone,
-                password: hashedPassword,
-                role: 'STUDENT'
-            });
+            // Default to Educator
+            const educator = await this.prisma.educator.findUnique({ where: { id: userId } });
+            if (!educator) return null;
+            const { password, ...result } = educator;
+            return { ...result, role: 'EDUCATOR' };
         }
-
-        const payload = { userId: user.id, email: user.email, role: user.role };
-        return {
-            access_token: this.jwtService.sign(payload),
-            user: {
-                id: user.id,
-                name: user.name,
-                email: user.email,
-                role: user.role
-            }
-        };
     }
 }

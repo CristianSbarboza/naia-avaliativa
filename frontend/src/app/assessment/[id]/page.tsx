@@ -171,6 +171,6 @@ export default function AssessmentEntryPage() {
                     Ao continuar, você concorda em iniciar a avaliação agora.
                 </CardFooter>
             </Card>
-        </div>
+        </div >
     )
 }

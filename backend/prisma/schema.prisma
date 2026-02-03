@@ -13,6 +13,46 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Institution {
+  id        String   @id @default(uuid())
+  name      String
+  educatorId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  educator  Educator @relation(fields: [educatorId], references: [id])
+  courses   Course[]
+
+  @@unique([name, educatorId]) // Prevent duplicate names for same educator
+}
+
+model Course {
+  id            String   @id @default(uuid())
+  name          String
+  institutionId String
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  institution   Institution @relation(fields: [institutionId], references: [id], onDelete: Cascade)
+  classes       Class[]
+
+  @@unique([name, institutionId])
+}
+
+model Class {
+  id        String   @id @default(uuid())
+  name      String
+  courseId  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  students  Student[] @relation("ClassStudents")
+  assessments Assessment[]
+
+  @@unique([name, courseId])
+}
+
 enum QuestionType {
   MULTIPLE_CHOICE
   DISCURSIVE
@@ -33,21 +73,40 @@ enum Role {
   ADMIN
 }
 
-model User {
+// Rename User to Educator to clarify role
+model Educator {
   id        String   @id @default(uuid())
   email     String   @unique
   name      String
-  phone     String?
   googleId  String?  @unique
   password  String?
+  role      Role     @default(EDUCATOR)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Educator Relations
+  createdAssessments  Assessment[] @relation("CreatedAssessments")
+  createdInstitutions Institution[]
+}
+
+// Separate Student model for distinct auth flow
+model Student {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String
+  phone     String?  // Unique enough for validation in context, but maybe not unique globally if siblings share phone? 
+                   // User asked for "login with email and phone". 
+                   // Let's keep phone optional in schema but required in logic if used as password.
+  socialName String?
   role      Role     @default(STUDENT)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Student Relations
+  enrolledClasses     Class[]       @relation("ClassStudents")
+  assignedAssessments Assessment[]  @relation("AssignedAssessments")
   submissions       Submission[]
   reinforcementPaths ReinforcementPath[]
-  assignedAssessments Assessment[] @relation("AssignedAssessments")
-  createdAssessments  Assessment[] @relation("CreatedAssessments")
 }
 
 model Assessment {
@@ -55,19 +114,21 @@ model Assessment {
   title       String
   description String?
   bannerUrl   String?
-  isPublic    Boolean    @default(false)
   instructorId String
   institution String?
   course      String?
-  class       String?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
-  instructor  User       @relation("CreatedAssessments", fields: [instructorId], references: [id])
-  assignedTo  User[]     @relation("AssignedAssessments")
+  instructor  Educator   @relation("CreatedAssessments", fields: [instructorId], references: [id])
+  classes     Class[]
+  
+  assignedTo  Student[]  @relation("AssignedAssessments")
   questions   Question[]
   submissions Submission[]
 }
+
+
 
 model Question {
   id           String       @id @default(uuid())
@@ -77,6 +138,7 @@ model Question {
   content      String
   options      Json?        // For multiple choice: ["Op A", "Op B", ...]
   correctAnswer String?     // For auto-grading MC, or reference for AI
+  weight       Float?       // Custom weight for the question (default distribution if null)
   
   assessment   Assessment   @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
   answers      Answer[]
@@ -84,13 +146,14 @@ model Question {
 
 model Submission {
   id           String   @id @default(uuid())
-  userId       String
+  studentId    String   // Renamed from userId to clear confusion
   assessmentId String
   score        Float?
+  manualScore  Boolean  @default(false)
   feedback     String?  // Overall feedback from AI
   createdAt    DateTime @default(now())
 
-  user         User       @relation(fields: [userId], references: [id])
+  student      Student    @relation(fields: [studentId], references: [id])
   assessment   Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
   answers      Answer[]
   reinforcementPath ReinforcementPath?
@@ -111,10 +174,10 @@ model Answer {
 model ReinforcementPath {
   id           String   @id @default(uuid())
   submissionId String   @unique // One path per submission (if needed)
-  userId       String
+  studentId    String
   content      String   // Markdown or JSON structure of the path
   createdAt    DateTime @default(now())
 
   submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
-  user         User       @relation(fields: [userId], references: [id])
+  student      Student    @relation(fields: [studentId], references: [id])
 }

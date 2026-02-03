@@ -126,12 +126,6 @@ export default function ExamPage() {
                             <p className="text-sm font-medium">Progresso</p>
                             <p className="text-base font-bold">{calculateProgress()}%</p>
                         </div>
-                        <Button
-                            variant={Object.keys(answers).length === questions.length ? "default" : "secondary"}
-                            onClick={() => setShowConfirmSubmit(true)}
-                        >
-                            Finalizar
-                        </Button>
                     </div>
                 </div>
                 {/* Progress Bar */}

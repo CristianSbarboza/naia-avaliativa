@@ -21,7 +21,7 @@ export class SubmissionsService {
       this.logger.log('Step 1: Creating submission in DB...');
       const submission = await this.prisma.submission.create({
         data: {
-          userId,
+          studentId: userId, // DTO still sends userId, mapping to studentId
           assessmentId,
           answers: {
             create: answers.map(a => ({
@@ -37,7 +37,7 @@ export class SubmissionsService {
       const fullSubmission = await this.prisma.submission.findUnique({
         where: { id: submission.id },
         include: {
-          user: true,
+          student: true,
           answers: true,
           assessment: {
             include: { questions: true }
@@ -50,7 +50,7 @@ export class SubmissionsService {
       this.logger.log(`AI Evaluation Score: ${evaluation.score}`);
 
       this.logger.log('Step 4: Updating submission with feedback...');
-      return await this.prisma.submission.update({
+      const updated = await this.prisma.submission.update({
         where: { id: submission.id },
         data: {
           score: evaluation.score,
@@ -58,6 +58,7 @@ export class SubmissionsService {
         },
         include: { answers: true }
       });
+      return updated;
     } catch (error) {
       this.logger.error(`Error creating submission: ${error.message}`, error.stack);
       throw error;
@@ -71,7 +72,15 @@ export class SubmissionsService {
   findOne(id: string) {
     return this.prisma.submission.findUnique({
       where: { id },
-      include: { answers: true, assessment: true, user: true },
+      include: {
+        answers: true,
+        assessment: {
+          include: {
+            questions: true
+          }
+        },
+        student: true
+      },
     });
   }
 
@@ -83,20 +92,36 @@ export class SubmissionsService {
     return `This action removes a #${id} submission`;
   }
 
-  async findMySubmissions(userId: string) {
+  async findMySubmissions(studentId: string) {
     return this.prisma.submission.findMany({
-      where: { userId },
+      where: { studentId },
       include: {
         assessment: {
           select: {
             title: true,
             institution: true,
             course: true,
-            class: true
+            classes: {
+              select: { name: true }
+            }
           }
         }
       },
       orderBy: { createdAt: 'desc' }
+    });
+  }
+
+  async updateScore(id: string, score: number) {
+    if (score < 0 || score > 100) {
+      throw new Error('Score must be between 0 and 100');
+    }
+
+    return this.prisma.submission.update({
+      where: { id },
+      data: {
+        score,
+        manualScore: true
+      }
     });
   }
 }

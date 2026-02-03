@@ -37,29 +37,12 @@ export default function StudentDashboardPage() {
         })
     }
 
-    const handleLogout = () => {
-        localStorage.removeItem("token")
-        window.location.href = "/auth/login"
-    }
-
     if (loading) return <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">Carregando...</div>
 
     return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
-            {/* Header */}
-            <header className="bg-white dark:bg-slate-900 border-b relative z-10 p-4">
-                <div className="max-w-5xl mx-auto flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <GraduationCap className="h-6 w-6 text-primary" />
-                        <span className="font-bold text-lg">Área do Aluno</span>
-                    </div>
-                    <Button variant="ghost" size="sm" onClick={handleLogout} className="text-red-500 hover:text-red-600 hover:bg-red-50">
-                        <LogOut className="mr-2 h-4 w-4" /> Sair
-                    </Button>
-                </div>
-            </header>
+        <div className="space-y-6">
 
-            <main className="max-w-5xl mx-auto p-4 py-8 space-y-6">
+            <main className="space-y-6">
                 <div>
                     <h1 className="text-3xl font-bold tracking-tight mb-2">Minhas Avaliações</h1>
                     <p className="text-muted-foreground">Confira seu histórico de provas e notas.</p>
@@ -90,8 +73,12 @@ export default function StudentDashboardPage() {
                                                 {sub.assessment?.course || "Curso Geral"}
                                             </Badge>
                                             {sub.score !== null && (
-                                                <Badge className={sub.score >= 6 ? "bg-green-600" : "bg-orange-500"}>
-                                                    Nota: {sub.score.toFixed(1)}
+                                                <Badge className={
+                                                    (sub.score <= 10 ? sub.score * 10 : sub.score) >= 60
+                                                        ? "bg-green-600"
+                                                        : "bg-orange-500"
+                                                }>
+                                                    {sub.score <= 10 ? (sub.score * 10).toFixed(0) : sub.score.toFixed(0)}%
                                                 </Badge>
                                             )}
                                         </div>

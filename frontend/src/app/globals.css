@@ -12,7 +12,11 @@
   --color-secondary-foreground: var(--secondary-foreground);
 
   --color-card: var(--card);
+  --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
 
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
@@ -95,9 +99,11 @@
 }
 
 :root {
-  /* Premium Light Mode */
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  /* Premium Light Mode - Cool Grey Theme */
+  --background: #f1f5f9;
+  /* Slate 100 - Clean Light Grey */
+  --foreground: #1c1917;
+  /* Stone 950 - Warm Black */
 
   /* Brand Blue (Primary) - Trustworthy & Deep */
   --primary: #2563eb;
@@ -111,15 +117,19 @@
 
   /* Surfaces */
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  /* Keep cards white for clean contrast */
+  --card-foreground: #1c1917;
 
-  --muted: #f1f5f9;
-  /* Slate 100 */
+  --popover: #ffffff;
+  --popover-foreground: #1c1917;
+
+  --muted: #e2e8f0;
+  /* Slate 200 */
   --muted-foreground: #64748b;
   /* Slate 500 */
 
-  --border: #e2e8f0;
-  /* Slate 200 */
+  --border: #cbd5e1;
+  /* Slate 300 */
   --input: #e2e8f0;
 }
 
@@ -143,7 +153,12 @@
   /* Surfaces - Glassy Dark */
   --card: #0f172a;
   /* Slate 900 */
+  --card: #0f172a;
+  /* Slate 900 */
   --card-foreground: #f8fafc;
+
+  --popover: #0f172a;
+  --popover-foreground: #f8fafc;
 
   --muted: #1e293b;
   /* Slate 800 */
@@ -158,6 +173,7 @@
 .glass {
   @apply backdrop-blur-md bg-white/70 dark:bg-slate-900/70 border border-white/20 dark:border-white/10;
 }
+
 
 body {
   @apply bg-background text-foreground subpixel-antialiased text-base md:text-lg leading-relaxed;

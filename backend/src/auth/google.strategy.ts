@@ -29,7 +29,7 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
             throw new Error("No email found from Google");
         }
 
-        const user = await this.authService.validateGoogleUser({
+        const user = await this.authService.validateGoogleEducator({
             email: email,
             firstName: name ? name.givenName : '',
             lastName: name ? name.familyName : '',

@@ -15,9 +15,17 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
     (response) => response,
     (error) => {
-        if (error.response?.status === 401) {
+        const isLoginRequest = error.config?.url?.includes("/auth/login");
+        const isAssessmentEntry = error.config?.url?.includes("/enter");
+        const isPublicInfo = error.config?.url?.includes("/public-info");
+
+        if (error.response?.status === 401 && !isLoginRequest && !isAssessmentEntry && !isPublicInfo) {
             localStorage.removeItem("token");
-            window.location.href = "/auth/login";
+            // Only redirect if we are not already at the login page (optional, but good) 
+            // OR simply rely on !isLoginRequest to avoid loop during login failure
+            if (typeof window !== "undefined") {
+                window.location.href = "/auth/login";
+            }
         }
         return Promise.reject(error);
     }

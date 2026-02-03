@@ -14,10 +14,6 @@ export class CreateAssessmentDto {
     @IsOptional()
     bannerUrl?: string;
 
-    @IsBoolean()
-    @IsOptional()
-    isPublic?: boolean;
-
     @IsString()
     topic: string;
 
@@ -43,13 +39,10 @@ export class CreateAssessmentDto {
     @IsOptional()
     course?: string;
 
-    @IsString()
-    @IsOptional()
-    class?: string;
-
     @IsArray()
     @IsString({ each: true })
-    allowedEmails: string[];
+    @IsOptional()
+    classIds?: string[];
 
     @IsArray()
     @IsOptional()

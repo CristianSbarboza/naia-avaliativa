@@ -45,7 +45,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
             try {
                 // If we have a token but no user, fetch the user
-                const response = await api.get("/users/profile/me")
+                const response = await api.get("/auth/me")
                 setUser(response.data)
             } catch (error) {
                 console.error("Failed to load user", error)

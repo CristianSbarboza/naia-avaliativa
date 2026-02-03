@@ -1,4 +1,4 @@
-import { IsString, IsInt, IsEnum, IsOptional, ValidateNested } from 'class-validator';
+import { IsString, IsInt, IsEnum, IsOptional, ValidateNested, IsArray } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export enum QuestionType {
@@ -48,7 +48,8 @@ export class GenerateAssessmentDto {
     @IsOptional()
     course?: string;
 
-    @IsString()
+    @IsArray()
+    @IsString({ each: true })
     @IsOptional()
-    class?: string;
+    classes?: string[];
 }

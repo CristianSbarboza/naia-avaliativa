@@ -37,6 +37,12 @@ export class SubmissionsController {
     return this.submissionsService.update(id, updateSubmissionDto);
   }
 
+  @Patch(':id/score')
+  @UseGuards(AuthGuard('jwt'))
+  updateScore(@Param('id') id: string, @Body('score') score: number) {
+    return this.submissionsService.updateScore(id, score);
+  }
+
   @Delete(':id')
   remove(@Param('id') id: string) {
     return this.submissionsService.remove(id);

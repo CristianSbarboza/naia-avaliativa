@@ -16,7 +16,7 @@ export class AiService {
 
 
   async generateQuestions(config: GenerateAssessmentDto) {
-    const { topic, difficulty, type, totalQuestions, mixedConfig, institution, course, class: className } = config;
+    const { topic, difficulty, type, totalQuestions, mixedConfig, institution, course, classes } = config;
 
     let typeInstruction = '';
     if (type === 'MULTIPLE_CHOICE') {
@@ -33,7 +33,7 @@ export class AiService {
     const context = `
       Institution: ${institution || 'N/A'}
       Course: ${course || 'N/A'}
-      Class: ${className || 'N/A'}
+      Classes: ${classes?.join(', ') || 'N/A'}
     `;
 
     const prompt = `
@@ -63,7 +63,10 @@ export class AiService {
     `;
 
     try {
-      const result = await this.model.generateContent(prompt);
+      const result = await this.model.generateContent({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json" }
+      });
       const response = await result.response;
       const text = response.text();
       // Simple cleanup to ensure JSON parsing if markdown code blocks are returned
@@ -131,6 +134,7 @@ export class AiService {
       return `
 Question: ${question.content}
 Type: ${question.type}
+Weight: ${question.weight !== null ? question.weight : 'Auto-distributed'}
 Bloom Level: ${question.bloomLevel}
 Student Answer: ${ans.studentAnswer}
 Correct Answer (Reference for AI): ${question.correctAnswer || 'N/A'}
@@ -142,8 +146,8 @@ Correct Answer (Reference for AI): ${question.correctAnswer || 'N/A'}
 Você é um Auditor Acadêmico e Especialista em IA Educacional. Sua tarefa é gerar um Relatório de Avaliação Integrada detalhado para a coordenação de curso, consolidando dados de desempenho, lógica pedagógica e conformidade legal.
 
 # CONTEXTO
-Aluno: ${submission.user.name}
-Telefone: ${submission.user.phone || 'Não informado'}
+Aluno: ${submission.student.name}
+Telefone: ${submission.student.phone || 'Não informado'}
 Data: ${new Date().toLocaleDateString('pt-BR')}
 Avaliação: ${submission.assessment.title}
 
@@ -153,20 +157,20 @@ ${questionsAndAnswers}
 # INSTRUÇÕES DE SAÍDA
 Gere um JSON com a seguinte estrutura:
 {
-  "score": number, // Nota de 0 a 10 com base na correção (precisão decimal)
-  "report": string // O relatório completo em Markdown, seguindo ESTRITAMENTE a estrutura abaixo
+  "score": number, // Nota de 0 a 100. SE OS PESOS ESTIVEREM DEFINIDOS NAS QUESTÕES: A nota deve ser a soma dos pesos das questões corretas (normalizada para 0-100 se necessário). Se não houver pesos, mantenha a lógica padrão.
+  "report": string // O relatório completo em Markdown. IMPORTANTE: Como este é um valor de string JSON, você DEVE escapar todas as aspas duplas internas com barra invertida (\"), e não deve quebrar linha literal no JSON (use \n para quebras de linha).
 }
 
 # ESTRUTURA DO RELATÓRIO (para o campo 'report')
 1. CABEÇALHO INSTITUCIONAL
    - Nome da Instituição: Plataforma Avaliativa Infinite
-   - Identificação do Aluno: ${submission.user.name}
-   - Contato: ${submission.user.phone || 'Não informado'}
+   - Identificação do Aluno: ${submission.student.name}
+   - Contato: ${submission.student.phone || 'Não informado'}
    - Data de Emissão: ${new Date().toLocaleDateString('pt-BR')}
    - Versão do Algoritmo de Avaliação: V1.0 (Bloom-Gen-Reforce)
 
 2. RESUMO DO DESEMPENHO
-   - Nota Geral: [Nota calculada]/10
+   - Nota Geral: [Nota calculada]% (Porcentagem de aproveitamento)
    - Níveis de Bloom Atingidos: (Descrever quais níveis o aluno dominou: Lembrar, Compreender, Aplicar, etc.)
 
 3. ORIENTAÇÃO DO PROCESSO AVALIATIVO (LOGICA DA IA)
@@ -191,18 +195,32 @@ Gere um JSON com a seguinte estrutura:
     `;
 
     try {
-      const result = await this.model.generateContent(prompt);
+      const result = await this.model.generateContent({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json" }
+      });
       const response = await result.response;
       const text = response.text();
 
-      const jsonString = text.replace(/```json/g, '').replace(/```/g, '').trim();
-      return JSON.parse(jsonString);
-    } catch (error) {
+      try {
+        // Attempt to clean code blocks if present
+        const jsonString = text.replace(/```json/g, '').replace(/```/g, '').trim();
+        // Regex fallback to extract JSON object if there is extra text
+        const jsonMatch = jsonString.match(/\{[\s\S]*\}/);
+        const finalJson = jsonMatch ? jsonMatch[0] : jsonString;
+
+        return JSON.parse(finalJson);
+      } catch (parseError) {
+        this.logger.error('JSON Parse Error for Evaluation', parseError);
+        this.logger.debug('Raw AI Output:', text);
+        throw new Error('Invalid JSON format from AI');
+      }
+    } catch (error: any) {
       this.logger.error('Error evaluating submission', error.stack);
       // Fallback
       return {
         score: 0,
-        report: `Erro na geração do relatório: ${error.message}. Por favor, contate o administrador.`
+        report: `Erro na geração do relatório: ${error.message}. Detalhes técnicos foram registrados.`
       };
     }
   }
