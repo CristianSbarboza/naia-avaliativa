@@ -60,9 +60,9 @@ export default function ClassesPage() {
                 <span className="font-medium text-foreground">{courseName}</span>
             </div>
 
-            <div className="flex justify-between items-center">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <h1 className="text-3xl font-bold tracking-tight">Turmas de {courseName}</h1>
-                <div className="flex gap-2">
+                <div className="flex gap-2 w-full sm:w-auto">
                     <PDFExportButton
                         context={{ institution: instName, course: courseName }}
                         label="Relatório do Curso"

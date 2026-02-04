@@ -43,7 +43,7 @@ export default function CoursesPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center space-x-2 text-sm text-muted-foreground mb-4">
+            <div className="flex flex-wrap items-center space-x-2 text-sm text-muted-foreground mb-4">
                 <Link href="/teacher/dashboard/institutions" className="hover:text-primary transition-colors flex items-center">
                     <School className="w-4 h-4 mr-1" />
                     Instituições
@@ -52,7 +52,7 @@ export default function CoursesPage() {
                 <span className="font-medium text-foreground">{institutionName}</span>
             </div>
 
-            <div className="flex justify-between items-center">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <h1 className="text-3xl font-bold tracking-tight">Cursos em {institutionName}</h1>
                 <Link href="/teacher/dashboard/institutions">
                     <Button variant="outline"><ArrowLeft className="w-4 h-4 mr-2" /> Voltar</Button>

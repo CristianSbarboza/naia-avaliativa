@@ -352,7 +352,7 @@ export default function ManagementPage() {
             />
 
             <Tabs defaultValue="institutions" className="w-full">
-                <TabsList className="mb-4">
+                <TabsList className="mb-4 flex-wrap h-auto gap-2">
                     <TabsTrigger value="institutions" className="flex gap-2"><School className="w-4 h-4" /> Instituições</TabsTrigger>
                     <TabsTrigger value="courses" className="flex gap-2"><GraduationCap className="w-4 h-4" /> Cursos</TabsTrigger>
                     <TabsTrigger value="classes" className="flex gap-2"><BookOpen className="w-4 h-4" /> Turmas</TabsTrigger>
@@ -362,22 +362,22 @@ export default function ManagementPage() {
                 {/* INSTITUTIONS TAB */}
                 <TabsContent value="institutions">
                     <Card>
-                        <CardHeader className="flex flex-row items-center justify-between">
+                        <CardHeader className="flex flex-col sm:flex-row items-center justify-between gap-4">
                             <div>
                                 <CardTitle>Instituições</CardTitle>
                                 <CardDescription>Gerencie suas instituições de ensino.</CardDescription>
                             </div>
-                            <Button onClick={() => { setEditingItem(null); setNewItemName(""); setIsInstModalOpen(true); }}><Plus className="w-4 h-4 mr-2" /> Nova Instituição</Button>
+                            <Button className="w-full sm:w-auto" onClick={() => { setEditingItem(null); setNewItemName(""); setIsInstModalOpen(true); }}><Plus className="w-4 h-4 mr-2" /> Nova Instituição</Button>
                         </CardHeader>
                         <CardContent>
                             <div className="space-y-4">
                                 {institutions.map(inst => (
-                                    <div key={inst.id} className="flex items-center justify-between p-4 border-border/40">
-                                        <div>
+                                    <div key={inst.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 border-border/40 gap-4">
+                                        <div className="w-full sm:w-auto">
                                             <h3 className="font-semibold">{inst.name}</h3>
                                             <p className="text-sm text-muted-foreground">{inst._count?.courses || 0} cursos</p>
                                         </div>
-                                        <div className="flex gap-2">
+                                        <div className="flex gap-2 w-full sm:w-auto justify-end">
                                             <Button variant="ghost" size="icon" onClick={() => openEdit(inst, 'institutions')}><Edit className="w-4 h-4" /></Button>
                                             <Button variant="ghost" size="icon" onClick={() => requestDelete('institutions', inst.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                                         </div>
@@ -392,14 +392,14 @@ export default function ManagementPage() {
                 {/* COURSES TAB */}
                 <TabsContent value="courses">
                     <Card>
-                        <CardHeader className="flex flex-row items-center justify-between">
+                        <CardHeader className="flex flex-col sm:flex-row items-center justify-between gap-4">
                             <div>
                                 <CardTitle>Cursos</CardTitle>
                                 <CardDescription>Todos os cursos. Use o filtro para refinar.</CardDescription>
                             </div>
-                            <div className="flex gap-4">
+                            <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
                                 <Select value={selectedInst} onValueChange={setSelectedInst}>
-                                    <SelectTrigger className="w-[250px]">
+                                    <SelectTrigger className="w-full sm:w-[250px]">
                                         <SelectValue placeholder="Filtrar por Instituição" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -407,20 +407,20 @@ export default function ManagementPage() {
                                         {institutions.map(i => <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
-                                <Button onClick={openCreateCourse}><Plus className="w-4 h-4 mr-2" /> Novo Curso</Button>
+                                <Button className="w-full sm:w-auto" onClick={openCreateCourse}><Plus className="w-4 h-4 mr-2" /> Novo Curso</Button>
                             </div>
                         </CardHeader>
                         <CardContent>
                             <div className="space-y-4">
                                 {visibleCourses.map(course => (
-                                    <div key={course.id} className="flex items-center justify-between p-4 border-border/40">
-                                        <div>
+                                    <div key={course.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 border-border/40 gap-4">
+                                        <div className="w-full sm:w-auto">
                                             <h3 className="font-semibold">{course.name}</h3>
                                             <p className="text-sm text-muted-foreground">
                                                 {institutions.find(i => i.id === course.institutionId)?.name} • {course._count?.classes || 0} turmas
                                             </p>
                                         </div>
-                                        <div className="flex gap-2">
+                                        <div className="flex gap-2 w-full sm:w-auto justify-end">
                                             <Button variant="ghost" size="icon" onClick={() => openEdit(course, 'courses')}><Edit className="w-4 h-4" /></Button>
                                             <Button variant="ghost" size="icon" onClick={() => requestDelete('courses', course.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                                         </div>
@@ -435,14 +435,14 @@ export default function ManagementPage() {
                 {/* CLASSES TAB */}
                 <TabsContent value="classes">
                     <Card>
-                        <CardHeader className="flex flex-row items-center justify-between">
+                        <CardHeader className="flex flex-col sm:flex-row items-center justify-between gap-4">
                             <div>
                                 <CardTitle>Turmas</CardTitle>
                                 <CardDescription>Todas as turmas.</CardDescription>
                             </div>
-                            <div className="flex gap-4 items-center">
+                            <div className="flex flex-col sm:flex-row gap-4 items-center w-full sm:w-auto">
                                 <Select value={selectedInst} onValueChange={(v) => { setSelectedInst(v); setSelectedCourse("all"); }}>
-                                    <SelectTrigger className="w-[200px]">
+                                    <SelectTrigger className="w-full sm:w-[200px]">
                                         <SelectValue placeholder="Instituição" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -451,7 +451,7 @@ export default function ManagementPage() {
                                     </SelectContent>
                                 </Select>
                                 <Select value={selectedCourse} onValueChange={setSelectedCourse}>
-                                    <SelectTrigger className="w-[200px]">
+                                    <SelectTrigger className="w-full sm:w-[200px]">
                                         <SelectValue placeholder="Curso" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -462,20 +462,20 @@ export default function ManagementPage() {
                                         ).map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
-                                <Button onClick={openCreateClass}><Plus className="w-4 h-4 mr-2" /> Nova Turma</Button>
+                                <Button className="w-full sm:w-auto" onClick={openCreateClass}><Plus className="w-4 h-4 mr-2" /> Nova Turma</Button>
                             </div>
                         </CardHeader>
                         <CardContent>
                             <div className="space-y-4">
                                 {visibleClasses.map(cls => (
-                                    <div key={cls.id} className="flex items-center justify-between p-4 border-border/40">
-                                        <div>
+                                    <div key={cls.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 border-border/40 gap-4">
+                                        <div className="w-full sm:w-auto">
                                             <h3 className="font-semibold">{cls.name}</h3>
                                             <p className="text-sm text-muted-foreground">
                                                 {cls.course?.institution?.name} • {cls.course?.name} • {cls._count?.students || 0} alunos
                                             </p>
                                         </div>
-                                        <div className="flex gap-2">
+                                        <div className="flex gap-2 w-full sm:w-auto justify-end sm:justify-start">
                                             <Button variant="outline" size="sm" onClick={() => openClassStudents(cls)} className="gap-2">
                                                 <Users className="w-4 h-4" /> Gerenciar Alunos
                                             </Button>
@@ -496,15 +496,15 @@ export default function ManagementPage() {
                 {/* ... (Keep Student Tab as is) ... */}
                 <TabsContent value="students">
                     <Card>
-                        <CardHeader className="flex flex-row items-center justify-between">
+                        <CardHeader className="flex flex-col sm:flex-row items-center justify-between gap-4">
                             <div>
                                 <CardTitle>Alunos</CardTitle>
                                 <CardDescription>Gerenciamento geral de alunos.</CardDescription>
                             </div>
-                            <div className="flex gap-4 items-center">
+                            <div className="flex flex-col sm:flex-row gap-4 items-center w-full sm:w-auto">
                                 {/* Institution Filter */}
                                 <Select value={selectedInst} onValueChange={(v) => { setSelectedInst(v); setSelectedCourse("all"); setSelectedClassFilter("all"); }}>
-                                    <SelectTrigger className="w-[180px]">
+                                    <SelectTrigger className="w-full sm:w-[180px]">
                                         <SelectValue placeholder="Instituição" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -515,7 +515,7 @@ export default function ManagementPage() {
 
                                 {/* Course Filter */}
                                 <Select value={selectedCourse} onValueChange={(v) => { setSelectedCourse(v); setSelectedClassFilter("all"); }}>
-                                    <SelectTrigger className="w-[180px]">
+                                    <SelectTrigger className="w-full sm:w-[180px]">
                                         <SelectValue placeholder="Curso" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -529,7 +529,7 @@ export default function ManagementPage() {
 
                                 {/* Class Filter */}
                                 <Select value={selectedClassFilter} onValueChange={setSelectedClassFilter}>
-                                    <SelectTrigger className="w-[180px]">
+                                    <SelectTrigger className="w-full sm:w-[180px]">
                                         <SelectValue placeholder="Turma" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -543,7 +543,7 @@ export default function ManagementPage() {
                                     </SelectContent>
                                 </Select>
 
-                                <Button onClick={() => { setEditingItem(null); setStudentForm({ ...studentForm, classId: "" }); setIsStudentModalOpen(true); }}>
+                                <Button className="w-full sm:w-auto" onClick={() => { setEditingItem(null); setStudentForm({ ...studentForm, classId: "" }); setIsStudentModalOpen(true); }}>
                                     <Plus className="w-4 h-4 mr-2" /> Novo Aluno
                                 </Button>
                             </div>
@@ -551,8 +551,8 @@ export default function ManagementPage() {
                         <CardContent>
                             <div className="space-y-4">
                                 {visibleStudents.map(student => (
-                                    <div key={student.id} className="flex items-center justify-between p-4 border-border/40">
-                                        <div>
+                                    <div key={student.id} className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 border-border/40 gap-4">
+                                        <div className="w-full sm:w-auto">
                                             <h3 className="font-semibold">{student.name}</h3>
                                             <p className="text-sm text-muted-foreground">{student.email}</p>
                                             <div className="flex flex-wrap gap-1 mt-1">
@@ -563,7 +563,7 @@ export default function ManagementPage() {
                                                 ))}
                                             </div>
                                         </div>
-                                        <div className="flex gap-2">
+                                        <div className="flex gap-2 w-full sm:w-auto justify-end sm:justify-start">
                                             <Button variant="ghost" size="icon" onClick={() => openEdit(student, 'students')}><Edit className="w-4 h-4" /></Button>
                                             <Button variant="ghost" size="icon" onClick={() => requestDelete('students', student.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                                         </div>

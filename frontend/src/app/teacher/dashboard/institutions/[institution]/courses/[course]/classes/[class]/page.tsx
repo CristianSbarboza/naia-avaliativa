@@ -68,9 +68,9 @@ export default function StudentsPage() {
                 <span className="font-medium text-foreground">{className}</span>
             </div>
 
-            <div className="flex justify-between items-center">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                 <h1 className="text-3xl font-bold tracking-tight">Alunos da Turma {className}</h1>
-                <div className="flex gap-2">
+                <div className="flex gap-2 w-full sm:w-auto">
                     <PDFExportButton
                         context={{
                             institution: instName,
