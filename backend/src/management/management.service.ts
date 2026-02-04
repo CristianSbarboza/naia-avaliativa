@@ -55,6 +55,19 @@ export class ManagementService {
         }
     }
 
+    async getAllCourses(educatorId: string) {
+        return this.prisma.course.findMany({
+            where: {
+                institution: { educatorId }
+            },
+            orderBy: { name: 'asc' },
+            include: {
+                _count: { select: { classes: true } },
+                institution: { select: { name: true } }
+            }
+        });
+    }
+
     async getCourses(institutionId: string) {
         return this.prisma.course.findMany({
             where: { institutionId },
@@ -92,6 +105,26 @@ export class ManagementService {
             if (error.code === 'P2002') throw new ConflictException('Class already exists in this course');
             throw error;
         }
+    }
+
+    async getAllClasses(educatorId: string) {
+        return this.prisma.class.findMany({
+            where: {
+                course: {
+                    institution: { educatorId }
+                }
+            },
+            orderBy: { name: 'asc' },
+            include: {
+                _count: { select: { students: true } },
+                course: {
+                    select: {
+                        name: true,
+                        institution: { select: { name: true } }
+                    }
+                }
+            }
+        });
     }
 
     async getClasses(courseId: string) {

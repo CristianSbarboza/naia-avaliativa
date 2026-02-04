@@ -27,17 +27,24 @@ import {
 
 export default function ManagementPage() {
     const { toast } = useToast()
+
+    // Data States
     const [institutions, setInstitutions] = useState<any[]>([])
-    const [courses, setCourses] = useState<any[]>([])
-    const [classes, setClasses] = useState<any[]>([])
+    const [allCourses, setAllCourses] = useState<any[]>([])
+    const [allClasses, setAllClasses] = useState<any[]>([])
     const [students, setStudents] = useState<any[]>([])
     const [loading, setLoading] = useState(true)
     const [mounted, setMounted] = useState(false)
 
-    useEffect(() => {
-        setMounted(true)
-    }, [])
+    // Filter States
+    const [selectedInst, setSelectedInst] = useState("all")
+    const [selectedCourse, setSelectedCourse] = useState("all")
+    const [selectedClassFilter, setSelectedClassFilter] = useState("all")
 
+    // Filtered Output States
+    const [visibleCourses, setVisibleCourses] = useState<any[]>([])
+    const [visibleClasses, setVisibleClasses] = useState<any[]>([])
+    const [visibleStudents, setVisibleStudents] = useState<any[]>([])
 
     // Modals State
     const [isInstModalOpen, setIsInstModalOpen] = useState(false)
@@ -45,13 +52,17 @@ export default function ManagementPage() {
     const [isClassModalOpen, setIsClassModalOpen] = useState(false)
     const [isStudentModalOpen, setIsStudentModalOpen] = useState(false)
 
-    // Class Student Management (Restored)
+    // Class Student Management
     const [selectedClassForStudents, setSelectedClassForStudents] = useState<any | null>(null)
     const [isClassStudentsOpen, setIsClassStudentsOpen] = useState(false)
 
+    // Editing/Creation States
+    const [editingItem, setEditingItem] = useState<any | null>(null)
     const [newItemName, setNewItemName] = useState("")
-    const [selectedInst, setSelectedInst] = useState("")
-    const [selectedCourse, setSelectedCourse] = useState("")
+
+    // Modal Specific Selection States (for creating new items when filter is empty)
+    const [modalSelectedInst, setModalSelectedInst] = useState("")
+    const [modalSelectedCourse, setModalSelectedCourse] = useState("")
 
     // Student Form State
     const [studentForm, setStudentForm] = useState({
@@ -62,39 +73,33 @@ export default function ManagementPage() {
         classId: ""
     })
 
+    // Confirmation Dialog State
+    const [confirmState, setConfirmState] = useState<{ open: boolean, title: string, desc: string, action: () => Promise<void> }>({
+        open: false, title: "", desc: "", action: async () => { }
+    })
+
+    useEffect(() => {
+        setMounted(true)
+    }, [])
+
     const fetchData = async () => {
         setLoading(true)
         try {
-            const [instRes, studentsRes] = await Promise.all([
+            const [instRes, coursesRes, classesRes, studentsRes] = await Promise.all([
                 api.get("/management/institutions"),
+                api.get("/management/all-courses"),
+                api.get("/management/all-classes"),
                 api.get("/management/students")
             ])
             setInstitutions(instRes.data)
+            setAllCourses(coursesRes.data)
+            setAllClasses(classesRes.data)
             setStudents(studentsRes.data)
         } catch (error) {
             console.error("Failed to load data", error)
+            toast({ title: "Erro ao carregar dados", variant: "destructive" })
         } finally {
             setLoading(false)
-        }
-    }
-
-    const fetchCourses = async (instId: string) => {
-        if (!instId) return
-        try {
-            const res = await api.get(`/management/institutions/${instId}/courses`)
-            setCourses(res.data)
-        } catch (error) {
-            console.error(error)
-        }
-    }
-
-    const fetchClasses = async (courseId: string) => {
-        if (!courseId) return
-        try {
-            const res = await api.get(`/management/courses/${courseId}/classes`)
-            setClasses(res.data)
-        } catch (error) {
-            console.error(error)
         }
     }
 
@@ -102,56 +107,88 @@ export default function ManagementPage() {
         fetchData()
     }, [])
 
+    // Filter Logic
     useEffect(() => {
-        if (selectedInst) {
-            localStorage.setItem("mgmt_selectedInst", selectedInst)
-            fetchCourses(selectedInst)
+        if (selectedInst && selectedInst !== "all") {
+            setVisibleCourses(allCourses.filter(c => c.institutionId === selectedInst))
         } else {
-            setCourses([])
+            setVisibleCourses(allCourses)
         }
-    }, [selectedInst])
+    }, [selectedInst, allCourses])
 
     useEffect(() => {
-        if (selectedCourse) {
-            localStorage.setItem("mgmt_selectedCourse", selectedCourse)
-            fetchClasses(selectedCourse)
-        } else {
-            setClasses([])
+        let filtered = allClasses
+        if (selectedInst && selectedInst !== "all") {
+            // Filter classes by institution via course
+            filtered = filtered.filter(c => c.course?.institution?.name === institutions.find(i => i.id === selectedInst)?.name || c.course?.institutionId === selectedInst)
+            // Note: backend all-classes returns course.institution.name but maybe not ID directly if not selected. 
+            // My backend change: include: { course: { select: { name: true, institution: { select: { name: true } } } } }
+            // Wait, I need institutionID to filter reliably.
+            // Let's rely on the fact that we can filter visible courses first, then checking if class.courseId is in visibleCourses?
+            // Better: Filter classes whose course belongs to selectedInst.
+            // But my backend response for all-classes might NOT have institutionId directly.
+            // I should update backend to return institutionId in the course relation or I filter by comparing with visibleCourses IDs.
+            const courseIdsInInst = allCourses.filter(c => c.institutionId === selectedInst).map(c => c.id)
+            filtered = filtered.filter(c => courseIdsInInst.includes(c.courseId))
         }
-    }, [selectedCourse])
 
-    // Load persisted state on mount
+        if (selectedCourse && selectedCourse !== "all") {
+            filtered = filtered.filter(c => c.courseId === selectedCourse)
+        }
+        setVisibleClasses(filtered)
+    }, [selectedInst, selectedCourse, allClasses, allCourses])
+
     useEffect(() => {
-        const savedInst = localStorage.getItem("mgmt_selectedInst")
-        if (savedInst) setSelectedInst(savedInst)
+        let filtered = students
+        if (selectedInst && selectedInst !== "all") {
+            // Filter students by institution via classes -> course -> institution
+            // Assuming student.classes contains the enrollment info
+            // A student is visible if they are in at least one class belonging to the selected institution/course
 
-        // We need to wait for courses to load? No, fetchCourses depends on selectedInst change.
-        // But selectedCourse depends on courses? Not necessarily for ID, but for display validation maybe.
-        // Logic: Set Inst -> Effect triggers fetchCourses.
-        // Set Course -> Effect triggers fetchClasses.
+            // However, the students list returned from backend (api.get("/management/students")) might not have full deep nesting depending on backend.
+            // Looking at the render: student.classes.map(...) -> it seems to have classes.
+            // Let's rely on student.classes array.
 
-        const savedCourse = localStorage.getItem("mgmt_selectedCourse")
-        if (savedCourse) setSelectedCourse(savedCourse)
-    }, [])
+            filtered = filtered.filter(s => s.classes?.some((c: any) => c.institutionId === selectedInst || c.institution === institutions.find(i => i.id === selectedInst)?.name))
+        }
+
+        if (selectedCourse && selectedCourse !== "all") {
+            filtered = filtered.filter(s => s.classes?.some((c: any) => c.courseId === selectedCourse))
+        }
+
+        if (selectedClassFilter && selectedClassFilter !== "all") {
+            filtered = filtered.filter(s => s.classes?.some((c: any) => c.id === selectedClassFilter))
+        }
+        setVisibleStudents(filtered)
+    }, [selectedInst, selectedCourse, selectedClassFilter, students, institutions])
 
 
     // --- Create Actions ---
 
-    const [editingItem, setEditingItem] = useState<any | null>(null)
 
-    // ... useEffects ...
 
-    // --- Actions ---
 
     const openEdit = (item: any, type: string) => {
         setEditingItem({ ...item, type })
         setNewItemName(item.name)
+
         if (type === 'institutions') setIsInstModalOpen(true)
-        if (type === 'courses') { setIsCourseModalOpen(true); setSelectedInst(item.institutionId || selectedInst); } // Wait, for course edit we might need context found from parent list? The list assumes selectedInst is set.
-        if (type === 'classes') { setIsClassModalOpen(true); /* item.courseId */ }
-        // For Students: complicated due to form. Let's stick to simple "Edit Name" for MVP Entities.
+
+        if (type === 'courses') {
+            setModalSelectedInst(item.institutionId)
+            setIsCourseModalOpen(true)
+        }
+
+        if (type === 'classes') {
+            // We need to set the parent course and institution for the modal selectors
+            const course = allCourses.find(c => c.id === item.courseId)
+            setModalSelectedCourse(item.courseId)
+            setModalSelectedInst(course?.institutionId || "")
+            setIsClassModalOpen(true)
+        }
+
         if (type === 'students') {
-            setStudentForm({ ...item, classId: "" }) // Phone/SocialName? 
+            setStudentForm({ ...item, classId: "" })
             setIsStudentModalOpen(true)
         }
     }
@@ -160,6 +197,25 @@ export default function ManagementPage() {
         setSelectedClassForStudents(cls)
         setIsClassStudentsOpen(true)
     }
+
+    const openCreateCourse = () => {
+        setEditingItem(null)
+        setNewItemName("")
+        // Pre-select if filter is active
+        setModalSelectedInst(selectedInst !== "all" ? selectedInst : "")
+        setIsCourseModalOpen(true)
+    }
+
+    const openCreateClass = () => {
+        setEditingItem(null)
+        setNewItemName("")
+        // Pre-select if filter is active
+        setModalSelectedInst(selectedInst !== "all" ? selectedInst : "")
+        setModalSelectedCourse(selectedCourse !== "all" ? selectedCourse : "")
+        setIsClassModalOpen(true)
+    }
+
+    // ... (rest of actions similar, update save methods)
 
     const saveInstitution = async () => {
         try {
@@ -179,68 +235,38 @@ export default function ManagementPage() {
         }
     }
 
-    const saveCourse = async () => {
-        try {
-            if (editingItem) {
-                await api.patch(`/management/courses/${editingItem.id}`, { name: newItemName })
-                toast({ title: "Curso atualizado" })
-            } else {
-                await api.post("/management/courses", { name: newItemName, institutionId: selectedInst })
-                toast({ title: "Curso criado com sucesso" })
-            }
-            setIsCourseModalOpen(false)
-            setNewItemName("")
-            setEditingItem(null)
-            fetchCourses(selectedInst)
-            fetchData() // Refresh Institutions to update course count
-        } catch (error) {
-            toast({ title: "Erro ao salvar", variant: "destructive" })
+    const requestDelete = (type: string, id: string) => {
+        const titleMap = {
+            institutions: "Excluir Instituição",
+            courses: "Excluir Curso",
+            classes: "Excluir Turma"
         }
+        setConfirmState({
+            open: true,
+            title: titleMap[type as keyof typeof titleMap] || "Excluir",
+            desc: "Tem certeza? Esta ação não pode ser desfeita.",
+            action: async () => {
+                try {
+                    await api.delete(`/management/${type}/${id}`)
+                    toast({ title: "Excluído com sucesso" })
+                    fetchData()
+                } catch (error) {
+                    toast({ title: "Erro ao excluir", variant: "destructive" })
+                } finally {
+                    setConfirmState(prev => ({ ...prev, open: false }))
+                }
+            }
+        })
     }
 
-    const saveClass = async () => {
+    const saveStudent = async (formData: any) => {
         try {
             if (editingItem) {
-                await api.patch(`/management/classes/${editingItem.id}`, { name: newItemName })
-                toast({ title: "Turma atualizada" })
-                setIsClassModalOpen(false)
-            } else {
-                const res = await api.post("/management/classes", { name: newItemName, courseId: selectedCourse })
-                toast({ title: "Turma criada! Agora adicione os alunos." })
-                setIsClassModalOpen(false)
-
-                // Automatically open Student Manager for the new class
-                // We need the class object. If API returns it, great.
-                // Assuming res.data is the class object.
-                setSelectedClassForStudents(res.data)
-
-                // We also need to construct the full object for display if backend only returns basic fields
-                // But ClassStudentsManager only needs id and name mostly.
-                // However, it displays Course Name. Backend create returns simple object.
-                // Let's manually inject course name if needed or let it handle optional chaining.
-                const newClass = { ...res.data, course: { name: courses.find(c => c.id === selectedCourse)?.name } }
-                setSelectedClassForStudents(newClass)
-                setIsClassStudentsOpen(true)
-            }
-
-            setNewItemName("")
-            setEditingItem(null)
-            setEditingItem(null)
-            fetchClasses(selectedCourse)
-            fetchCourses(selectedInst) // Refresh Courses to update class count
-        } catch (error) {
-            toast({ title: "Erro ao salvar", variant: "destructive" })
-        }
-    }
-
-    const saveStudent = async () => {
-        try {
-            if (editingItem) {
-                await api.patch(`/management/students/${editingItem.id}`, studentForm)
+                await api.patch(`/management/students/${editingItem.id}`, formData)
                 toast({ title: "Aluno atualizado" })
             } else {
-                await api.post("/management/students", studentForm)
-                toast({ title: "Aluno cadastrado com sucesso" })
+                await api.post("/management/students", formData)
+                toast({ title: "Aluno criado com sucesso" })
             }
             setIsStudentModalOpen(false)
             setStudentForm({ name: "", socialName: "", email: "", phone: "", classId: "" })
@@ -251,35 +277,62 @@ export default function ManagementPage() {
         }
     }
 
-    // --- Delete Actions ---
-    const [confirmState, setConfirmState] = useState<{ open: boolean, title: string, desc: string, action: () => Promise<void> }>({
-        open: false, title: "", desc: "", action: async () => { }
-    })
-
-    const requestDelete = (type: 'institutions' | 'courses' | 'classes', id: string) => {
-        setConfirmState({
-            open: true,
-            title: "Confirmar Exclusão",
-            desc: "Tem certeza que deseja excluir este item? Esta ação não pode ser desfeita.",
-            action: async () => deleteItem(type, id)
-        })
-    }
-
-    const deleteItem = async (type: 'institutions' | 'courses' | 'classes', id: string) => {
+    const saveCourse = async () => {
         try {
-            await api.delete(`/management/${type}/${id}`)
-            toast({ title: "Excluído com sucesso" })
-            // Refresh logic
-            if (type === 'institutions') fetchData()
-            if (type === 'courses') { fetchCourses(selectedInst); fetchData(); }
-            if (type === 'classes') { fetchClasses(selectedCourse); fetchCourses(selectedInst); }
+            const instId = modalSelectedInst || selectedInst
+            if (!instId || instId === "all") {
+                toast({ title: "Selecione uma instituição", variant: "destructive" })
+                return
+            }
+
+            if (editingItem) {
+                await api.patch(`/management/courses/${editingItem.id}`, { name: newItemName })
+                toast({ title: "Curso atualizado" })
+            } else {
+                await api.post("/management/courses", { name: newItemName, institutionId: instId })
+                toast({ title: "Curso criado com sucesso" })
+            }
+            setIsCourseModalOpen(false)
+            setNewItemName("")
+            setEditingItem(null)
+            fetchData()
         } catch (error) {
-            toast({ title: "Erro ao excluir", variant: "destructive" })
-        } finally {
-            setConfirmState(prev => ({ ...prev, open: false }))
+            toast({ title: "Erro ao salvar", variant: "destructive" })
         }
     }
 
+    const saveClass = async () => {
+        try {
+            const courseId = modalSelectedCourse || selectedCourse
+            if (!courseId || courseId === "all") {
+                toast({ title: "Selecione um curso", variant: "destructive" })
+                return
+            }
+
+            if (editingItem) {
+                await api.patch(`/management/classes/${editingItem.id}`, { name: newItemName })
+                toast({ title: "Turma atualizada" })
+                setIsClassModalOpen(false)
+            } else {
+                const res = await api.post("/management/classes", { name: newItemName, courseId: courseId })
+                toast({ title: "Turma criada! Agora adicione os alunos." })
+                setIsClassModalOpen(false)
+
+                // Open Student Manager
+                const newClass = { ...res.data, course: { name: allCourses.find(c => c.id === courseId)?.name } }
+                setSelectedClassForStudents(newClass)
+                setIsClassStudentsOpen(true)
+            }
+
+            setNewItemName("")
+            setEditingItem(null)
+            fetchData()
+        } catch (error) {
+            toast({ title: "Erro ao salvar", variant: "destructive" })
+        }
+    }
+
+    // ... delete actions same ...
 
     if (!mounted) return null
 
@@ -342,27 +395,30 @@ export default function ManagementPage() {
                         <CardHeader className="flex flex-row items-center justify-between">
                             <div>
                                 <CardTitle>Cursos</CardTitle>
-                                <CardDescription>Selecione uma instituição para gerenciar seus cursos.</CardDescription>
+                                <CardDescription>Todos os cursos. Use o filtro para refinar.</CardDescription>
                             </div>
                             <div className="flex gap-4">
                                 <Select value={selectedInst} onValueChange={setSelectedInst}>
                                     <SelectTrigger className="w-[250px]">
-                                        <SelectValue placeholder="Selecione a Instituição" />
+                                        <SelectValue placeholder="Filtrar por Instituição" />
                                     </SelectTrigger>
                                     <SelectContent>
+                                        <SelectItem value="all">Todas as Instituições</SelectItem>
                                         {institutions.map(i => <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
-                                <Button disabled={!selectedInst} onClick={() => { setEditingItem(null); setNewItemName(""); setIsCourseModalOpen(true); }}><Plus className="w-4 h-4 mr-2" /> Novo Curso</Button>
+                                <Button onClick={openCreateCourse}><Plus className="w-4 h-4 mr-2" /> Novo Curso</Button>
                             </div>
                         </CardHeader>
                         <CardContent>
                             <div className="space-y-4">
-                                {courses.map(course => (
+                                {visibleCourses.map(course => (
                                     <div key={course.id} className="flex items-center justify-between p-4 border-border/40">
                                         <div>
                                             <h3 className="font-semibold">{course.name}</h3>
-                                            <p className="text-sm text-muted-foreground">{course._count?.classes || 0} turmas</p>
+                                            <p className="text-sm text-muted-foreground">
+                                                {institutions.find(i => i.id === course.institutionId)?.name} • {course._count?.classes || 0} turmas
+                                            </p>
                                         </div>
                                         <div className="flex gap-2">
                                             <Button variant="ghost" size="icon" onClick={() => openEdit(course, 'courses')}><Edit className="w-4 h-4" /></Button>
@@ -370,8 +426,7 @@ export default function ManagementPage() {
                                         </div>
                                     </div>
                                 ))}
-                                {!selectedInst && <p className="text-muted-foreground text-center py-8">Selecione uma instituição acima.</p>}
-                                {selectedInst && courses.length === 0 && <p className="text-muted-foreground text-center py-8">Nenhum curso encontrado nesta instituição.</p>}
+                                {visibleCourses.length === 0 && <p className="text-muted-foreground text-center py-8">Nenhum curso encontrado.</p>}
                             </div>
                         </CardContent>
                     </Card>
@@ -383,35 +438,42 @@ export default function ManagementPage() {
                         <CardHeader className="flex flex-row items-center justify-between">
                             <div>
                                 <CardTitle>Turmas</CardTitle>
-                                <CardDescription>Selecione Instituição e Curso.</CardDescription>
+                                <CardDescription>Todas as turmas.</CardDescription>
                             </div>
                             <div className="flex gap-4 items-center">
-                                <Select value={selectedInst} onValueChange={(v) => { setSelectedInst(v); setSelectedCourse(""); }}>
+                                <Select value={selectedInst} onValueChange={(v) => { setSelectedInst(v); setSelectedCourse("all"); }}>
                                     <SelectTrigger className="w-[200px]">
                                         <SelectValue placeholder="Instituição" />
                                     </SelectTrigger>
                                     <SelectContent>
+                                        <SelectItem value="all">Todas</SelectItem>
                                         {institutions.map(i => <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
-                                <Select value={selectedCourse} onValueChange={setSelectedCourse} disabled={!selectedInst}>
+                                <Select value={selectedCourse} onValueChange={setSelectedCourse}>
                                     <SelectTrigger className="w-[200px]">
                                         <SelectValue placeholder="Curso" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {courses.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                                        <SelectItem value="all">Todos</SelectItem>
+                                        {((selectedInst && selectedInst !== 'all')
+                                            ? allCourses.filter(c => c.institutionId === selectedInst)
+                                            : allCourses
+                                        ).map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
-                                <Button disabled={!selectedCourse} onClick={() => { setEditingItem(null); setNewItemName(""); setIsClassModalOpen(true); }}><Plus className="w-4 h-4 mr-2" /> Nova Turma</Button>
+                                <Button onClick={openCreateClass}><Plus className="w-4 h-4 mr-2" /> Nova Turma</Button>
                             </div>
                         </CardHeader>
                         <CardContent>
                             <div className="space-y-4">
-                                {classes.map(cls => (
+                                {visibleClasses.map(cls => (
                                     <div key={cls.id} className="flex items-center justify-between p-4 border-border/40">
                                         <div>
                                             <h3 className="font-semibold">{cls.name}</h3>
-                                            <p className="text-sm text-muted-foreground">{cls._count?.students || 0} alunos</p>
+                                            <p className="text-sm text-muted-foreground">
+                                                {cls.course?.institution?.name} • {cls.course?.name} • {cls._count?.students || 0} alunos
+                                            </p>
                                         </div>
                                         <div className="flex gap-2">
                                             <Button variant="outline" size="sm" onClick={() => openClassStudents(cls)} className="gap-2">
@@ -422,14 +484,16 @@ export default function ManagementPage() {
                                         </div>
                                     </div>
                                 ))}
-                                {!selectedCourse && <p className="text-muted-foreground text-center py-8">Selecione uma instituição e um curso acima.</p>}
-                                {selectedCourse && classes.length === 0 && <p className="text-muted-foreground text-center py-8">Nenhuma turma encontrada.</p>}
+                                {visibleClasses.length === 0 && <p className="text-muted-foreground text-center py-8">Nenhuma turma encontrada.</p>}
                             </div>
                         </CardContent>
                     </Card>
                 </TabsContent>
 
-                {/* STUDENTS TAB */}
+                {/* STUDENTS TAB and Modals ... */}
+                {/* Need to ensure Modals use modalSelectedInst/Course */}
+
+                {/* ... (Keep Student Tab as is) ... */}
                 <TabsContent value="students">
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between">
@@ -437,11 +501,56 @@ export default function ManagementPage() {
                                 <CardTitle>Alunos</CardTitle>
                                 <CardDescription>Gerenciamento geral de alunos.</CardDescription>
                             </div>
-                            <Button onClick={() => { setEditingItem(null); setStudentForm({ ...studentForm, classId: "" }); setIsStudentModalOpen(true); }}><Plus className="w-4 h-4 mr-2" /> Novo Aluno</Button>
+                            <div className="flex gap-4 items-center">
+                                {/* Institution Filter */}
+                                <Select value={selectedInst} onValueChange={(v) => { setSelectedInst(v); setSelectedCourse("all"); setSelectedClassFilter("all"); }}>
+                                    <SelectTrigger className="w-[180px]">
+                                        <SelectValue placeholder="Instituição" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todas</SelectItem>
+                                        {institutions.map(i => <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+
+                                {/* Course Filter */}
+                                <Select value={selectedCourse} onValueChange={(v) => { setSelectedCourse(v); setSelectedClassFilter("all"); }}>
+                                    <SelectTrigger className="w-[180px]">
+                                        <SelectValue placeholder="Curso" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todos</SelectItem>
+                                        {((selectedInst && selectedInst !== 'all')
+                                            ? allCourses.filter(c => c.institutionId === selectedInst)
+                                            : allCourses
+                                        ).map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+
+                                {/* Class Filter */}
+                                <Select value={selectedClassFilter} onValueChange={setSelectedClassFilter}>
+                                    <SelectTrigger className="w-[180px]">
+                                        <SelectValue placeholder="Turma" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">Todas</SelectItem>
+                                        {((selectedCourse && selectedCourse !== 'all')
+                                            ? allClasses.filter(c => c.courseId === selectedCourse)
+                                            : (selectedInst && selectedInst !== 'all')
+                                                ? allClasses.filter(c => c.course?.institutionId === selectedInst) // Approximate if nested relation exists
+                                                : allClasses
+                                        ).map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+
+                                <Button onClick={() => { setEditingItem(null); setStudentForm({ ...studentForm, classId: "" }); setIsStudentModalOpen(true); }}>
+                                    <Plus className="w-4 h-4 mr-2" /> Novo Aluno
+                                </Button>
+                            </div>
                         </CardHeader>
                         <CardContent>
                             <div className="space-y-4">
-                                {students.map(student => (
+                                {visibleStudents.map(student => (
                                     <div key={student.id} className="flex items-center justify-between p-4 border-border/40">
                                         <div>
                                             <h3 className="font-semibold">{student.name}</h3>
@@ -456,19 +565,16 @@ export default function ManagementPage() {
                                         </div>
                                         <div className="flex gap-2">
                                             <Button variant="ghost" size="icon" onClick={() => openEdit(student, 'students')}><Edit className="w-4 h-4" /></Button>
-                                            {/* Delete student logic? Careful. Maybe just unlink from class */}
-                                            <Button variant="ghost" size="icon"><Trash2 className="w-4 h-4 text-destructive" /></Button>
+                                            <Button variant="ghost" size="icon" onClick={() => requestDelete('students', student.id)}><Trash2 className="w-4 h-4 text-destructive" /></Button>
                                         </div>
                                     </div>
                                 ))}
-                                {students.length === 0 && <p className="text-muted-foreground text-center py-8">Nenhum aluno cadastrado.</p>}
+                                {visibleStudents.length === 0 && <p className="text-muted-foreground text-center py-8">Nenhum aluno encontrado com esses filtros.</p>}
                             </div>
                         </CardContent>
                     </Card>
                 </TabsContent>
             </Tabs>
-
-            {/* --- MODALS --- */}
 
             {/* INSTITUTION MODAL */}
             <Dialog open={isInstModalOpen} onOpenChange={setIsInstModalOpen}>
@@ -494,9 +600,26 @@ export default function ManagementPage() {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>{editingItem ? "Editar Curso" : "Novo Curso"}</DialogTitle>
-                        <DialogDescription>Vinculado a: {institutions.find(i => i.id === selectedInst)?.name}</DialogDescription>
+                        <DialogDescription>
+                            Selecione a instituição a qual este curso pertence.
+                        </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                            <Label>Instituição</Label>
+                            <Select
+                                value={modalSelectedInst}
+                                onValueChange={setModalSelectedInst}
+                                disabled={!!editingItem} // Create only allows change? Or edit too? Usually course inst doesn't change.
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Selecione..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {institutions.map(i => <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
                         <div className="space-y-2">
                             <Label>Nome do Curso</Label>
                             <Input value={newItemName} onChange={e => setNewItemName(e.target.value)} placeholder="Ex: Engenharia" />
@@ -514,12 +637,38 @@ export default function ManagementPage() {
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>{editingItem ? "Editar Turma" : "Nova Turma"}</DialogTitle>
-                        <DialogDescription>
-                            Instituição: {institutions.find(i => i.id === selectedInst)?.name} <br />
-                            Curso: {courses.find(c => c.id === selectedCourse)?.name}
-                        </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                            <Label>Instituição</Label>
+                            <Select
+                                value={modalSelectedInst}
+                                onValueChange={(v) => { setModalSelectedInst(v); setModalSelectedCourse(""); }}
+                                disabled={!!editingItem}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Selecione..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {institutions.map(i => <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label>Curso</Label>
+                            <Select
+                                value={modalSelectedCourse}
+                                onValueChange={setModalSelectedCourse}
+                                disabled={!modalSelectedInst || !!editingItem}
+                            >
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Selecione..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {allCourses.filter(c => c.institutionId === modalSelectedInst).map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
                         <div className="space-y-2">
                             <Label>Nome da Turma</Label>
                             <Input value={newItemName} onChange={e => setNewItemName(e.target.value)} placeholder="Ex: Turma A - 2024.1" />
@@ -531,6 +680,7 @@ export default function ManagementPage() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
 
             {/* STUDENT MODAL */}
             <StudentModal

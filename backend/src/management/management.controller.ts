@@ -40,6 +40,11 @@ export class ManagementController {
         return this.managementService.createCourse(body.name, body.institutionId);
     }
 
+    @Get('all-courses')
+    getAllCourses(@Req() req) {
+        return this.managementService.getAllCourses(req.user.userId);
+    }
+
     @Get('institutions/:instId/courses')
     getCourses(@Param('instId') instId: string) {
         return this.managementService.getCourses(instId);
@@ -64,6 +69,11 @@ export class ManagementController {
     @Post('classes')
     createClass(@Body() body: { name: string; courseId: string }) {
         return this.managementService.createClass(body.name, body.courseId);
+    }
+
+    @Get('all-classes')
+    getAllClasses(@Req() req) {
+        return this.managementService.getAllClasses(req.user.userId);
     }
 
     @Get('courses/:courseId/classes')

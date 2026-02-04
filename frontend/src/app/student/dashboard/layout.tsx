@@ -13,6 +13,7 @@ import {
     GraduationCap
 } from "lucide-react"
 import { AlertModal } from "@/components/ui/alert-modal"
+import { motion, AnimatePresence } from "framer-motion"
 
 export default function StudentDashboardLayout({
     children,
@@ -98,38 +99,51 @@ export default function StudentDashboardLayout({
             </main>
 
             {/* Mobile Menu Overlay */}
-            {isMobileMenuOpen && (
-                <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm lg:hidden">
-                    <div className="fixed inset-y-0 left-0 w-3/4 bg-card p-6 shadow-xl border-r">
-                        <div className="flex items-center justify-between mb-8">
-                            <span className="text-xl font-bold">Menu</span>
-                            <Button variant="ghost" size="icon" onClick={() => setIsMobileMenuOpen(false)}>
-                                <Menu className="h-6 w-6" />
-                            </Button>
-                        </div>
-                        <nav className="flex flex-col space-y-4">
-                            {navItems.map((item) => (
-                                <Link key={item.href} href={item.href} onClick={() => setIsMobileMenuOpen(false)}>
-                                    <Button variant="ghost" className="w-full justify-start text-lg">
-                                        <item.icon className="mr-2 h-5 w-5" />
-                                        {item.name}
-                                    </Button>
-                                </Link>
-                            ))}
-                            <div className="pt-4 mt-4 border-t">
-                                <Button
-                                    variant="outline"
-                                    className="w-full justify-start text-red-500"
-                                    onClick={handleLogout}
-                                >
-                                    <LogOut className="mr-2 h-4 w-4" />
-                                    Sair
+            <AnimatePresence>
+                {isMobileMenuOpen && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm lg:hidden"
+                    >
+                        <motion.div
+                            initial={{ x: "100%" }}
+                            animate={{ x: 0 }}
+                            exit={{ x: "100%" }}
+                            transition={{ type: "spring", damping: 25, stiffness: 200 }}
+                            className="fixed inset-y-0 right-0 w-3/4 bg-card p-6 shadow-xl border-l sm:max-w-sm"
+                        >
+                            <div className="flex items-center justify-between mb-8">
+                                <span className="text-xl font-bold">Menu</span>
+                                <Button variant="ghost" size="icon" onClick={() => setIsMobileMenuOpen(false)}>
+                                    <Menu className="h-6 w-6" />
                                 </Button>
                             </div>
-                        </nav>
-                    </div>
-                </div>
-            )}
+                            <nav className="flex flex-col space-y-4">
+                                {navItems.map((item) => (
+                                    <Link key={item.href} href={item.href} onClick={() => setIsMobileMenuOpen(false)}>
+                                        <Button variant="ghost" className="w-full justify-start text-lg">
+                                            <item.icon className="mr-2 h-5 w-5" />
+                                            {item.name}
+                                        </Button>
+                                    </Link>
+                                ))}
+                                <div className="pt-4 mt-4 border-t">
+                                    <Button
+                                        variant="outline"
+                                        className="w-full justify-start text-red-500"
+                                        onClick={handleLogout}
+                                    >
+                                        <LogOut className="mr-2 h-4 w-4" />
+                                        Sair
+                                    </Button>
+                                </div>
+                            </nav>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
             <AlertModal
                 isOpen={openAlert}
                 onClose={() => setOpenAlert(false)}

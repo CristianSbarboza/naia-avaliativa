@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Loader2, CheckCircle, ChevronRight, ChevronLeft, AlertTriangle } from "lucide-react"
 import { AlertModal } from "@/components/ui/alert-modal"
+import { ThemeToggle } from "@/components/theme-toggle"
 
 export default function ExamPage() {
     const params = useParams()
@@ -122,6 +123,7 @@ export default function ExamPage() {
                         <p className="text-sm text-muted-foreground">{assessment.institution}</p>
                     </div>
                     <div className="flex items-center gap-4">
+                        <ThemeToggle />
                         <div className="text-right hidden sm:block">
                             <p className="text-sm font-medium">Progresso</p>
                             <p className="text-base font-bold">{calculateProgress()}%</p>

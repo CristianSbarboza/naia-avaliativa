@@ -175,10 +175,10 @@ export default function EducatorSubmissionViewPage() {
 
                                     {/* Expected Answer (Visible only to educator) */}
                                     <div className="mt-2">
-                                        <p className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1 flex items-center gap-1">
+                                        <div className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1 flex items-center gap-1">
                                             Gabarito / Esperado
                                             {q.type === 'MULTIPLE_CHOICE' && answer?.studentAnswer === q.correctAnswer && <Badge className="ml-2 bg-green-500 hover:bg-green-600">Correto</Badge>}
-                                        </p>
+                                        </div>
                                         <div className="p-2 bg-yellow-50 dark:bg-yellow-900/20 rounded border border-yellow-100 dark:border-yellow-900 text-sm opacity-80">
                                             {q.correctAnswer || "Não definido"}
                                         </div>

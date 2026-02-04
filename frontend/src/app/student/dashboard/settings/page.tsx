@@ -29,7 +29,7 @@ export default function StudentSettingsPage() {
 
     const loadProfile = async () => {
         try {
-            const res = await api.get("/users/profile/me")
+            const res = await api.get("/auth/me")
             setUser(res.data)
         } catch (error) {
             console.error("Error loading profile", error)

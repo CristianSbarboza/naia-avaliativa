@@ -77,6 +77,7 @@ export class AuthService {
             // Validate Phone
             const storedPhone = normalize(student.phone || '');
             if (storedPhone !== inputPhone) {
+                console.log(`[AuthService] Phone mismatch for ${email}. Stored: ${storedPhone}, Input: ${inputPhone}`);
                 throw new UnauthorizedException('Dados inválidos. Verifique se o telefone corresponde ao cadastro.');
             }
             // Update name/socialName if needed? Maybe not on login.

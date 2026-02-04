@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { AlertModal } from "@/components/ui/alert-modal"
 import { ErrorModal } from "@/components/ui/error-modal"
 import { Loader2, ArrowRight, Lock, Unlock } from "lucide-react"
+import { ThemeToggle } from "@/components/theme-toggle"
 
 export default function AssessmentEntryPage() {
     const params = useParams()
@@ -71,8 +72,14 @@ export default function AssessmentEntryPage() {
             localStorage.setItem("token", res.data.token)
             localStorage.setItem("user", JSON.stringify(res.data.user))
 
-            // Redirect to Exam Interface
-            router.push(`/assessment/${params.id}/exam`)
+            if (res.data.hasSubmitted) {
+                // If already submitted, redirect to dashboard
+                // You might want to show a toast, but typically direct redirect is fine or "router.push" with query param
+                router.push(`/student/dashboard`)
+            } else {
+                // Redirect to Exam Interface
+                router.push(`/assessment/${params.id}/exam`)
+            }
         } catch (err: any) {
             console.error(err)
             setErrorMessage(err.response?.data?.message || "Erro ao entrar na avaliação.")
@@ -100,7 +107,10 @@ export default function AssessmentEntryPage() {
     }
 
     return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4">
+        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4 relative">
+            <div className="absolute top-4 right-4">
+                <ThemeToggle />
+            </div>
             <ErrorModal
                 isOpen={error}
                 onClose={() => setError(false)}

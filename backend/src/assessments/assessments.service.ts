@@ -493,4 +493,13 @@ export class AssessmentsService {
       }
     });
   }
+  async hasStudentSubmitted(assessmentId: string, studentId: string) {
+    const submission = await this.prisma.submission.findFirst({
+      where: {
+        assessmentId,
+        studentId
+      }
+    });
+    return !!submission;
+  }
 }

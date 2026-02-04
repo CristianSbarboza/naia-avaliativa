@@ -149,6 +149,7 @@ export class AssessmentsController {
 
   @Post(':id/enter')
   async enter(@Param('id') id: string, @Body() enterAssessmentDto: EnterAssessmentDto) {
+    console.log(`[AssessmentsController] Enter request for ${id} by ${enterAssessmentDto.email}`);
     const assessment = await this.assessmentsService.findForEntry(id);
 
     if (!assessment) {
@@ -170,10 +171,13 @@ export class AssessmentsController {
     // Ensure user is linked to assessment
     await this.assessmentsService.addUserToAssessment(id, authResult.user.id);
 
+    const hasSubmitted = await this.assessmentsService.hasStudentSubmitted(id, authResult.user.id);
+
     return {
       token: authResult.access_token,
       user: authResult.user,
-      assessmentId: id
+      assessmentId: id,
+      hasSubmitted
     };
   }
 }
