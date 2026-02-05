@@ -9,7 +9,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -112,7 +112,7 @@ model Student {
 model Assessment {
   id          String     @id @default(uuid())
   title       String
-  description String?
+  description String?  @db.Text
   bannerUrl   String?
   instructorId String
   institution String?
@@ -135,7 +135,7 @@ model Question {
   assessmentId String
   type         QuestionType
   bloomLevel   BloomLevel
-  content      String
+  content      String   @db.Text
   options      Json?        // For multiple choice: ["Op A", "Op B", ...]
   correctAnswer String?     // For auto-grading MC, or reference for AI
   weight       Float?       // Custom weight for the question (default distribution if null)
@@ -150,7 +150,7 @@ model Submission {
   assessmentId String
   score        Float?
   manualScore  Boolean  @default(false)
-  feedback     String?  // Overall feedback from AI
+  feedback     String?  @db.Text // Overall feedback from AI
   createdAt    DateTime @default(now())
 
   student      Student    @relation(fields: [studentId], references: [id])
@@ -163,9 +163,9 @@ model Answer {
   id           String   @id @default(uuid())
   submissionId String
   questionId   String
-  studentAnswer String
+  studentAnswer String @db.Text
   isCorrect    Boolean?
-  feedback     String?  // Individual question feedback
+  feedback     String?  @db.Text // Individual question feedback
 
   submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
   question     Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
@@ -175,7 +175,7 @@ model ReinforcementPath {
   id           String   @id @default(uuid())
   submissionId String   @unique // One path per submission (if needed)
   studentId    String
-  content      String   // Markdown or JSON structure of the path
+  content      String   @db.Text // Markdown or JSON structure of the path
   createdAt    DateTime @default(now())
 
   submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)

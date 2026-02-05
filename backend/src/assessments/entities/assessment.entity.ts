@@ -1,1 +1,1 @@
-export class Assessment {}
+export class Assessment { }
