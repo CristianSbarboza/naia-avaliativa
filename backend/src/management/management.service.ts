@@ -1,6 +1,10 @@
 import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
+import { Institution } from './entities/institution.entity';
+import { Course } from './entities/course.entity';
+import { Class } from './entities/class.entity';
+import { Student } from '../auth/entities/student.entity';
 
 @Injectable()
 export class ManagementService {
@@ -8,7 +12,7 @@ export class ManagementService {
 
     // --- Institutions ---
 
-    async createInstitution(name: string, educatorId: string) {
+    async createInstitution(name: string, educatorId: string): Promise<Institution> {
         try {
             return await this.prisma.institution.create({
                 data: { name, educatorId }
@@ -19,7 +23,7 @@ export class ManagementService {
         }
     }
 
-    async getInstitutions(educatorId: string) {
+    async getInstitutions(educatorId: string): Promise<Institution[]> {
         return this.prisma.institution.findMany({
             where: { educatorId },
             orderBy: { name: 'asc' },
@@ -27,11 +31,11 @@ export class ManagementService {
         });
     }
 
-    async getInstitution(id: string) {
+    async getInstitution(id: string): Promise<Institution | null> {
         return this.prisma.institution.findUnique({ where: { id } })
     }
 
-    async updateInstitution(id: string, name: string) {
+    async updateInstitution(id: string, name: string): Promise<Institution> {
         return this.prisma.institution.update({
             where: { id },
             data: { name }
@@ -44,7 +48,7 @@ export class ManagementService {
 
     // --- Courses ---
 
-    async createCourse(name: string, institutionId: string) {
+    async createCourse(name: string, institutionId: string): Promise<Course> {
         try {
             return await this.prisma.course.create({
                 data: { name, institutionId }
@@ -55,7 +59,7 @@ export class ManagementService {
         }
     }
 
-    async getAllCourses(educatorId: string) {
+    async getAllCourses(educatorId: string): Promise<Course[]> {
         return this.prisma.course.findMany({
             where: {
                 institution: { educatorId }
@@ -68,7 +72,7 @@ export class ManagementService {
         });
     }
 
-    async getCourses(institutionId: string) {
+    async getCourses(institutionId: string): Promise<Course[]> {
         return this.prisma.course.findMany({
             where: { institutionId },
             orderBy: { name: 'asc' },
@@ -76,14 +80,14 @@ export class ManagementService {
         });
     }
 
-    async getCourse(id: string) {
+    async getCourse(id: string): Promise<Course | null> {
         return this.prisma.course.findUnique({
             where: { id },
             include: { institution: true }
         })
     }
 
-    async updateCourse(id: string, name: string) {
+    async updateCourse(id: string, name: string): Promise<Course> {
         return this.prisma.course.update({
             where: { id },
             data: { name }
@@ -96,7 +100,7 @@ export class ManagementService {
 
     // --- Classes ---
 
-    async createClass(name: string, courseId: string) {
+    async createClass(name: string, courseId: string): Promise<Class> {
         try {
             return await this.prisma.class.create({
                 data: { name, courseId }
@@ -107,7 +111,7 @@ export class ManagementService {
         }
     }
 
-    async getAllClasses(educatorId: string) {
+    async getAllClasses(educatorId: string): Promise<Class[]> {
         return this.prisma.class.findMany({
             where: {
                 course: {
@@ -127,7 +131,7 @@ export class ManagementService {
         });
     }
 
-    async getClasses(courseId: string) {
+    async getClasses(courseId: string): Promise<Class[]> {
         return this.prisma.class.findMany({
             where: { courseId },
             orderBy: { name: 'asc' },
@@ -135,14 +139,14 @@ export class ManagementService {
         });
     }
 
-    async getClass(id: string) {
+    async getClass(id: string): Promise<Class | null> {
         return this.prisma.class.findUnique({
             where: { id },
             include: { course: { include: { institution: true } } }
         })
     }
 
-    async updateClass(id: string, name: string) {
+    async updateClass(id: string, name: string): Promise<Class> {
         return this.prisma.class.update({
             where: { id },
             data: { name }
@@ -153,7 +157,7 @@ export class ManagementService {
         return this.prisma.class.delete({ where: { id } });
     }
 
-    async getStudentsByClass(classId: string) {
+    async getStudentsByClass(classId: string): Promise<Student[]> {
         const classData = await this.prisma.class.findUnique({
             where: { id: classId },
             include: {
@@ -170,7 +174,7 @@ export class ManagementService {
 
     // --- Students ---
 
-    async createStudent(data: { name: string; socialName?: string; email: string; phone?: string; classId?: string }) {
+    async createStudent(data: { name: string; socialName?: string; email: string; phone?: string; classId?: string }): Promise<Student> {
         if (!data.name || !data.email) {
             throw new ConflictException('Nome e Email são obrigatórios.');
         }
@@ -207,7 +211,7 @@ export class ManagementService {
         return user;
     }
 
-    async getStudentsByEducator(educatorId: string) {
+    async getStudentsByEducator(educatorId: string): Promise<Student[]> {
         // Find all institutions -> courses -> classes owned by educator
         const classes = await this.prisma.class.findMany({
             where: {
@@ -249,7 +253,7 @@ export class ManagementService {
         return Array.from(studentsMap.values());
     }
 
-    async updateStudent(id: string, data: { name?: string; socialName?: string; email?: string; phone?: string }) {
+    async updateStudent(id: string, data: { name?: string; socialName?: string; email?: string; phone?: string }): Promise<Student> {
         return this.prisma.student.update({
             where: { id },
             data

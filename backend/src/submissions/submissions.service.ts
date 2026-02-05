@@ -4,6 +4,7 @@ import { UpdateSubmissionDto } from './dto/update-submission.dto';
 import { PrismaService } from '../prisma/prisma.service';
 
 import { AiService } from '../ai/ai.service';
+import { Submission } from './entities/submission.entity';
 
 @Injectable()
 export class SubmissionsService {
@@ -14,7 +15,7 @@ export class SubmissionsService {
     private readonly aiService: AiService
   ) { }
 
-  async create(createSubmissionDto: CreateSubmissionDto) {
+  async create(createSubmissionDto: CreateSubmissionDto): Promise<Submission> {
     try {
       const { userId, assessmentId, answers } = createSubmissionDto;
 
@@ -65,11 +66,11 @@ export class SubmissionsService {
     }
   }
 
-  findAll() {
+  findAll(): Promise<Submission[]> {
     return this.prisma.submission.findMany();
   }
 
-  findOne(id: string) {
+  findOne(id: string): Promise<Submission | null> {
     return this.prisma.submission.findUnique({
       where: { id },
       include: {
@@ -92,7 +93,7 @@ export class SubmissionsService {
     return `This action removes a #${id} submission`;
   }
 
-  async findMySubmissions(studentId: string) {
+  async findMySubmissions(studentId: string): Promise<Submission[]> {
     return this.prisma.submission.findMany({
       where: { studentId },
       include: {
@@ -111,7 +112,7 @@ export class SubmissionsService {
     });
   }
 
-  async updateScore(id: string, score: number) {
+  async updateScore(id: string, score: number): Promise<Submission> {
     if (score < 0 || score > 100) {
       throw new Error('Score must be between 0 and 100');
     }

@@ -3,6 +3,7 @@ import { CreateAssessmentDto } from './dto/create-assessment.dto';
 import { UpdateAssessmentDto } from './dto/update-assessment.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
+import { Assessment } from './entities/assessment.entity';
 
 
 @Injectable()
@@ -36,7 +37,7 @@ export class AssessmentsService {
     });
   }
 
-  async create(createAssessmentDto: CreateAssessmentDto, instructorId: string) {
+  async create(createAssessmentDto: CreateAssessmentDto, instructorId: string): Promise<Assessment> {
     const { title, description, topic, totalQuestions, type, difficulty, mixedConfig, institution, course, classIds, bannerUrl, questions } = createAssessmentDto;
 
     let finalQuestions: any[] = [];
@@ -114,7 +115,7 @@ export class AssessmentsService {
     });
   }
 
-  async findAll(instructorId: string, filters?: { institution?: string; course?: string; class?: string }) {
+  async findAll(instructorId: string, filters?: { institution?: string; course?: string; class?: string }): Promise<Assessment[]> {
     const where: any = { instructorId };
 
     if (filters?.institution) where.institution = filters.institution;
@@ -326,7 +327,7 @@ export class AssessmentsService {
     }));
   }
 
-  async findOne(id: string, userId?: string) {
+  async findOne(id: string, userId?: string): Promise<Assessment | null> {
     const assessment = await this.prisma.assessment.findUnique({
       where: { id },
       include: {
@@ -392,14 +393,17 @@ export class AssessmentsService {
     };
   }
 
-  async update(id: string, updateAssessmentDto: UpdateAssessmentDto) {
-    const { questions, ...data } = updateAssessmentDto;
+  async update(id: string, updateAssessmentDto: UpdateAssessmentDto): Promise<Assessment> {
+    const { questions, classIds, mixedConfig, ...data } = updateAssessmentDto;
+
+    // Validate data for update (exclude known DTO-only fields)
+    // Prisma update only accepts scalar fields of Assessment
 
     return this.prisma.$transaction(async (tx) => {
       // 1. Update Assessment basic info
       const updatedAssessment = await tx.assessment.update({
         where: { id },
-        data,
+        data: data as any,
       });
 
       if (questions) {

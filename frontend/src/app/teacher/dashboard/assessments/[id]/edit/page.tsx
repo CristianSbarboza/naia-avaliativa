@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Loader2, Save, ChevronLeft } from "lucide-react"
 import { ImageUpload } from "@/components/image-upload"
+import { AssessmentCoverPreview } from "@/components/assessment-cover-preview"
 import { QuestionListEditor, Question } from "@/components/question-list-editor"
 
 const editAssessmentSchema = z.object({
@@ -141,7 +142,12 @@ export default function EditAssessmentPage() {
                             <Label>Imagem de Capa</Label>
                             <ImageUpload
                                 value={form.watch("bannerUrl") || ""}
+
                                 onChange={(url) => form.setValue("bannerUrl", url)}
+                            />
+                            <AssessmentCoverPreview
+                                bannerUrl={form.watch("bannerUrl")}
+                                title={form.watch("title")}
                             />
                         </div>
 

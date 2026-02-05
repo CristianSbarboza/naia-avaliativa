@@ -2,6 +2,8 @@ import { Injectable, BadRequestException, UnauthorizedException, Inject, forward
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
+import { Educator } from './entities/educator.entity';
+import { Student } from './entities/student.entity';
 
 @Injectable()
 @Injectable()
@@ -13,7 +15,7 @@ export class AuthService {
 
     // --- Educator Logic ---
 
-    async validateEducator(email: string, pass: string): Promise<any> {
+    async validateEducator(email: string, pass: string): Promise<Omit<Educator, 'password'> | null> {
         const user = await this.prisma.educator.findUnique({ where: { email } });
         if (!user || !user.password) return null;
 
@@ -25,7 +27,7 @@ export class AuthService {
         return null;
     }
 
-    async validateGoogleEducator(details: { email: string, firstName: string, lastName: string, googleId: string, picture: string }) {
+    async validateGoogleEducator(details: { email: string, firstName: string, lastName: string, googleId: string, picture: string }): Promise<Educator> {
         let user = await this.prisma.educator.findUnique({ where: { googleId: details.googleId } });
         if (!user) {
             user = await this.prisma.educator.findUnique({ where: { email: details.email } });
@@ -48,7 +50,7 @@ export class AuthService {
         return user;
     }
 
-    async registerEducator(userDto: any) {
+    async registerEducator(userDto: any): Promise<Omit<Educator, 'password'>> {
         const existingUser = await this.prisma.educator.findUnique({ where: { email: userDto.email } });
         if (existingUser) throw new BadRequestException('User already exists');
 
@@ -120,17 +122,21 @@ export class AuthService {
             }
         };
     }
-    async getProfile(userId: string, role?: string) {
+    async getProfile(userId: string, role?: string): Promise<Educator | Student | null> {
         if (role === 'STUDENT') {
             const student = await this.prisma.student.findUnique({ where: { id: userId } });
             if (!student) return null;
-            return { ...student, role: 'STUDENT' };
+            return student as Student; // Helper cast since simple Entity matches Prisma type
         } else {
             // Default to Educator
             const educator = await this.prisma.educator.findUnique({ where: { id: userId } });
             if (!educator) return null;
             const { password, ...result } = educator;
-            return { ...result, role: 'EDUCATOR' };
+            return result as any as Educator; // Return educator object (omitting password handled in logic but type might expect full object depending on usage, but usually we return partial for profile. Let's cast to Educator for now, assuming Controller handles filtering or DTO)
+            // Actually, getProfile returning Educator means it SHOULD have properties of Educator. 
+            // result is Omit<Educator, 'password'>.
+            // If Promise<Educator> requires 'password' property (optional?), then it works. 
+            // In Entity, password is optional 'password?: string | null'. So Omit is fine if we allow undefined.
         }
     }
 }

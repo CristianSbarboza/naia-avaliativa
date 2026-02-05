@@ -367,7 +367,7 @@ export default function ManagementPage() {
                                 <CardTitle>Instituições</CardTitle>
                                 <CardDescription>Gerencie suas instituições de ensino.</CardDescription>
                             </div>
-                            <Button className="w-full sm:w-auto" onClick={() => { setEditingItem(null); setNewItemName(""); setIsInstModalOpen(true); }}><Plus className="w-4 h-4 mr-2" /> Nova Instituição</Button>
+                            <Button variant="secondary" className="w-full sm:w-auto" onClick={() => { setEditingItem(null); setNewItemName(""); setIsInstModalOpen(true); }}><Plus className="w-4 h-4 mr-2" /> Nova Instituição</Button>
                         </CardHeader>
                         <CardContent>
                             <div className="space-y-4">
@@ -407,7 +407,7 @@ export default function ManagementPage() {
                                         {institutions.map(i => <SelectItem key={i.id} value={i.id}>{i.name}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
-                                <Button className="w-full sm:w-auto" onClick={openCreateCourse}><Plus className="w-4 h-4 mr-2" /> Novo Curso</Button>
+                                <Button variant="secondary" className="w-full sm:w-auto" onClick={openCreateCourse}><Plus className="w-4 h-4 mr-2" /> Novo Curso</Button>
                             </div>
                         </CardHeader>
                         <CardContent>
@@ -462,7 +462,7 @@ export default function ManagementPage() {
                                         ).map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
-                                <Button className="w-full sm:w-auto" onClick={openCreateClass}><Plus className="w-4 h-4 mr-2" /> Nova Turma</Button>
+                                <Button variant="secondary" className="w-full sm:w-auto" onClick={openCreateClass}><Plus className="w-4 h-4 mr-2" /> Nova Turma</Button>
                             </div>
                         </CardHeader>
                         <CardContent>
@@ -543,7 +543,7 @@ export default function ManagementPage() {
                                     </SelectContent>
                                 </Select>
 
-                                <Button className="w-full sm:w-auto" onClick={() => { setEditingItem(null); setStudentForm({ ...studentForm, classId: "" }); setIsStudentModalOpen(true); }}>
+                                <Button variant="secondary" className="w-full sm:w-auto" onClick={() => { setEditingItem(null); setStudentForm({ ...studentForm, classId: "" }); setIsStudentModalOpen(true); }}>
                                     <Plus className="w-4 h-4 mr-2" /> Novo Aluno
                                 </Button>
                             </div>
@@ -590,7 +590,7 @@ export default function ManagementPage() {
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsInstModalOpen(false)}>Cancelar</Button>
-                        <Button onClick={saveInstitution}>Salvar</Button>
+                        <Button variant="secondary" onClick={saveInstitution}>Salvar</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -627,7 +627,7 @@ export default function ManagementPage() {
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsCourseModalOpen(false)}>Cancelar</Button>
-                        <Button onClick={saveCourse}>Salvar</Button>
+                        <Button variant="secondary" onClick={saveCourse}>Salvar</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -676,7 +676,7 @@ export default function ManagementPage() {
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsClassModalOpen(false)}>Cancelar</Button>
-                        <Button onClick={saveClass}>{editingItem ? "Salvar" : "Criar & Adicionar Alunos"}</Button>
+                        <Button variant="secondary" onClick={saveClass}>{editingItem ? "Salvar" : "Criar & Adicionar Alunos"}</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -843,7 +843,7 @@ function ClassStudentsManager({ open, onOpenChange, classItem }: any) {
                             </div>
                         </div>
                         <div className="mt-4 flex justify-end">
-                            <Button size="sm" onClick={handleAddStudent}>Cadastrar Aluno</Button>
+                            <Button variant="secondary" size="sm" onClick={handleAddStudent}>Cadastrar Aluno</Button>
                         </div>
                     </div>
 
@@ -994,7 +994,7 @@ function StudentModal({ open, onOpenChange, onSubmit, form, setForm, institution
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
-                    <Button onClick={handleSubmit}>{editingItem ? "Salvar Alterações" : "Cadastrar"}</Button>
+                    <Button variant="secondary" onClick={handleSubmit}>{editingItem ? "Salvar Alterações" : "Cadastrar"}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox"
 import { Loader2, ChevronLeft, Save, Sparkles, AlertCircle, Plus, Trash2, X, School, BookOpen, Users } from "lucide-react"
 import { ImageUpload } from "@/components/image-upload"
+import { AssessmentCoverPreview } from "@/components/assessment-cover-preview"
 import { ShareSuccessModal } from "@/components/share-success-modal"
 import { QuestionListEditor } from "@/components/question-list-editor"
 
@@ -373,6 +374,10 @@ export default function CreateAssessmentPage() {
                                     <ImageUpload
                                         value={form.watch("bannerUrl")}
                                         onChange={(url) => form.setValue("bannerUrl", url)}
+                                    />
+                                    <AssessmentCoverPreview
+                                        bannerUrl={form.watch("bannerUrl")}
+                                        title={form.watch("title")}
                                     />
                                 </div>
                             </CardContent>
