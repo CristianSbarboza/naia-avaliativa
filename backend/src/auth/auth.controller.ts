@@ -47,4 +47,16 @@ export class AuthController {
         }
         return user;
     }
+
+    @Post('profile') // Using Post or Patch. Settings page uses Patch usually. Let's make it Patch 'profile'
+    @UseGuards(AuthGuard('jwt'))
+    async updateProfile(@Req() req, @Body() body: { title?: string, name?: string, password?: string, socialName?: string }) {
+        return this.authService.updateProfile(req.user.userId, { ...body, role: req.user.role });
+    }
+    @Post('change-password')
+    @UseGuards(AuthGuard('jwt'))
+    async changePassword(@Req() req, @Body() body: { password: string }) {
+        if (!body.password) throw new UnauthorizedException('New password is required');
+        return this.authService.changeStudentPassword(req.user.userId, body.password);
+    }
 }

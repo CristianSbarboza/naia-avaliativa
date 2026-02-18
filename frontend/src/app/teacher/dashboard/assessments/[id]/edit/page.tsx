@@ -25,9 +25,12 @@ const editAssessmentSchema = z.object({
 
 type FormValues = z.infer<typeof editAssessmentSchema>
 
+import { useToast } from "@/components/ui/use-toast"
+
 export default function EditAssessmentPage() {
     const params = useParams()
     const router = useRouter()
+    const { toast } = useToast()
     const id = params.id as string
 
     const [isLoading, setIsLoading] = useState(true)
@@ -69,7 +72,7 @@ export default function EditAssessmentPage() {
 
     const onSubmit: SubmitHandler<FormValues> = async (data) => {
         setIsSaving(true)
-        setError(null)
+        // setError(null) // Don't clear load error, but validation errors are handled by toast
         try {
             const payload = {
                 ...data,
@@ -85,12 +88,16 @@ export default function EditAssessmentPage() {
 
             await api.patch(`/assessments/${id}`, payload)
 
-            alert("Avaliação atualizada com sucesso!")
-
+            toast({ title: "Avaliação atualizada com sucesso!" })
             router.push(`/teacher/dashboard/assessments/${id}`)
-        } catch (err) {
+        } catch (err: any) {
             console.error(err)
-            setError("Erro ao salvar alterações.")
+            const msg = err.response?.data?.message || "Erro ao salvar alterações."
+            toast({
+                title: "Erro ao atualizar",
+                description: msg,
+                variant: "destructive"
+            })
         } finally {
             setIsSaving(false)
         }

@@ -259,21 +259,46 @@ export default function ManagementPage() {
         })
     }
 
+    const fetchStudents = async () => {
+        try {
+            const res = await api.get("/management/students")
+            setStudents(res.data)
+        } catch (error) {
+            console.error("Erro ao atualizar lista de alunos", error)
+        }
+    }
+
     const saveStudent = async (formData: any) => {
         try {
+            const payload = { ...formData }
+            // Sanitize empty strings
+            if (!payload.phone) delete payload.phone
+            if (!payload.socialName) delete payload.socialName
+
+            // Remove classId from payload if it's empty strings (though validation catches this)
+            // Backend expects classId inside body for CREATE.
+
             if (editingItem) {
-                await api.patch(`/management/students/${editingItem.id}`, formData)
+                await api.patch(`/management/students/${editingItem.id}`, payload)
                 toast({ title: "Aluno atualizado" })
             } else {
-                await api.post("/management/students", formData)
+                await api.post("/management/students", payload)
                 toast({ title: "Aluno criado com sucesso" })
             }
             setIsStudentModalOpen(false)
             setStudentForm({ name: "", socialName: "", email: "", phone: "", classId: "" })
             setEditingItem(null)
-            fetchData()
-        } catch (error) {
-            toast({ title: "Erro ao salvar aluno", variant: "destructive" })
+
+            // Force refresh of students immediately
+            // Adding a small delay to ensure DB propagation/transaction completion
+            setTimeout(async () => {
+                await fetchStudents()
+                fetchData()
+            }, 500)
+        } catch (error: any) {
+            console.error(error)
+            const msg = error.response?.data?.message || "Erro desconhecido"
+            toast({ title: "Erro ao salvar aluno", description: msg, variant: "destructive" })
         }
     }
 
@@ -542,6 +567,7 @@ export default function ManagementPage() {
                                         ).map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
+
 
                                 <Button variant="secondary" className="w-full sm:w-auto" onClick={() => { setEditingItem(null); setStudentForm({ ...studentForm, classId: "" }); setIsStudentModalOpen(true); }}>
                                     <Plus className="w-4 h-4 mr-2" /> Novo Aluno
@@ -866,7 +892,10 @@ function ClassStudentsManager({ open, onOpenChange, classItem }: any) {
                                                 {student.name.charAt(0)}
                                             </div>
                                             <div>
-                                                <p className="font-medium text-sm">{student.name}</p>
+                                                <p className="font-medium text-sm">
+                                                    {student.name}
+                                                    {student.socialName && <span className="text-muted-foreground ml-1 font-normal">({student.socialName})</span>}
+                                                </p>
                                                 <p className="text-xs text-muted-foreground">{student.email}</p>
                                             </div>
                                         </div>
@@ -940,7 +969,7 @@ function StudentModal({ open, onOpenChange, onSubmit, form, setForm, institution
             setError("Selecione uma turma para vincular o aluno.")
             return
         }
-        onSubmit()
+        onSubmit(form)
     }
 
     return (

@@ -1,10 +1,20 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { CreateAssessmentDto } from './dto/create-assessment.dto';
 import { UpdateAssessmentDto } from './dto/update-assessment.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from '../ai/ai.service';
 import { Assessment } from './entities/assessment.entity';
 
+
+export interface HierarchyCourse {
+  name: string;
+  classes: string[];
+}
+
+export interface HierarchyInstitution {
+  name: string;
+  courses: HierarchyCourse[];
+}
 
 @Injectable()
 export class AssessmentsService {
@@ -38,81 +48,110 @@ export class AssessmentsService {
   }
 
   async create(createAssessmentDto: CreateAssessmentDto, instructorId: string): Promise<Assessment> {
-    const { title, description, topic, totalQuestions, type, difficulty, mixedConfig, institution, course, classIds, bannerUrl, questions } = createAssessmentDto;
+    try {
+      const { title, description, topic, totalQuestions, type, difficulty, mixedConfig, institution, course, classIds, bannerUrl, questions } = createAssessmentDto;
 
-    let finalQuestions: any[] = [];
-    let classNames: string[] = [];
+      let finalQuestions: any[] = [];
 
-    // Fetch class names for AI context if needed
-    if (classIds && classIds.length > 0) {
-      const classes = await this.prisma.class.findMany({
-        where: { id: { in: classIds } },
-        select: { name: true }
-      });
-      classNames = classes.map(c => c.name);
-    }
+      // Fetch class names and VALIDATE IDs for AI context and Connection
+      let validClassIds: string[] = [];
+      let classNames: string[] = [];
 
-    if (questions && questions.length > 0) {
-      // Use provided questions
-      finalQuestions = questions;
-    } else {
-      // 1. Generate questions via AI if not provided
-      const generated = await this.aiService.generateQuestions({
-        topic,
-        totalQuestions,
-        type,
-        difficulty,
-        mixedConfig,
-        institution,
-        course,
-        classes: classNames
-      });
-      finalQuestions = generated.questions;
-    }
+      if (classIds && classIds.length > 0) {
+        const classes = await this.prisma.class.findMany({
+          where: { id: { in: classIds } },
+          select: { id: true, name: true }
+        });
+        validClassIds = classes.map(c => c.id);
+        classNames = classes.map(c => c.name);
 
-    // 2. Find students enrolled in the selected classes
-    // "when the educator selects the classes. all emails already previously registered can access the exam."
-    const students = classIds && classIds.length > 0 ? await this.prisma.student.findMany({
-      where: {
-        enrolledClasses: {
-          some: { id: { in: classIds } }
-        },
-        role: 'STUDENT'
-      }
-    }) : [];
-
-    // 3. Create Assessment with Data, Questions, and Relations
-    return this.prisma.assessment.create({
-      data: {
-        title,
-        description,
-        bannerUrl,
-        instructorId,
-        institution,
-        course,
-        classes: {
-          connect: classIds?.map(id => ({ id })) || []
-        },
-        questions: {
-          create: finalQuestions.map((q: any) => ({
-            type: q.type,
-            content: q.content,
-            bloomLevel: q.bloomLevel as any,
-            options: q.options || [],
-            correctAnswer: q.correctAnswer
-          }))
-        },
-        assignedTo: {
-          connect: students.map(s => ({ id: s.id }))
+        if (validClassIds.length !== classIds.length) {
+          console.warn(`[AssessmentCreate] Invalid Class IDs detected. Requested: ${classIds.join(', ')}. Found: ${validClassIds.join(', ')}`);
         }
-      },
-      include: {
-        questions: true,
-        assignedTo: true,
-        instructor: true,
-        classes: true
       }
-    });
+
+      // Validate Instructor
+      const instructorExists = await this.prisma.educator.count({ where: { id: instructorId } });
+      if (!instructorExists) {
+        throw new Error(`Instructor (Educator) not found with ID: ${instructorId}`);
+      }
+
+      if (questions && questions.length > 0) {
+        // Use provided questions
+        finalQuestions = questions;
+      } else {
+        // 1. Generate questions via AI if not provided
+        const generated = await this.aiService.generateQuestions({
+          topic,
+          totalQuestions,
+          type,
+          difficulty,
+          mixedConfig,
+          institution,
+          course,
+          classes: classNames
+        });
+        finalQuestions = generated.questions;
+      }
+
+      // 2. Find students enrolled in the selected classes
+      const students = classIds && classIds.length > 0 ? await this.prisma.student.findMany({
+        where: {
+          enrolledClasses: {
+            some: { id: { in: classIds } }
+          },
+          role: 'STUDENT'
+        }
+      }) : [];
+
+      // 3. Create Assessment with Data, Questions, and Relations
+      return await this.prisma.assessment.create({
+        data: {
+          title,
+          description,
+          bannerUrl,
+          instructorId,
+          institution,
+          course,
+          classes: {
+            connect: validClassIds.map(id => ({ id }))
+          },
+          questions: {
+            create: finalQuestions.map((q: any) => {
+              // Sanitize Enums
+              const validBloomLevels = ['REMEMBER', 'UNDERSTAND', 'APPLY', 'ANALYZE', 'EVALUATE', 'CREATE'];
+              const bloomLevel = validBloomLevels.includes(q.bloomLevel) ? q.bloomLevel : 'REMEMBER';
+
+              const validTypes = ['MULTIPLE_CHOICE', 'DISCURSIVE'];
+              const type = validTypes.includes(q.type) ? q.type : 'MULTIPLE_CHOICE';
+
+              return {
+                type: type as any,
+                content: q.content || "Questão sem conteúdo", // Fallback to prevent null error
+                bloomLevel: bloomLevel as any,
+                options: q.options || [],
+                correctAnswer: q.correctAnswer
+              };
+            })
+          },
+          assignedTo: {
+            connect: students.map(s => ({ id: s.id }))
+          }
+        },
+        include: {
+          questions: true,
+          assignedTo: true,
+          instructor: true,
+          classes: true
+        }
+      });
+    } catch (error) {
+      console.error("Error creating assessment. Payload was:", JSON.stringify({
+        instructorId, classIdsCount: createAssessmentDto?.classIds?.length
+      }, null, 2));
+      console.error("Full Error:", error);
+      throw new Error(`Failed to create assessment: ${error.message} - Code: ${error.code || 'UNKNOWN'}`);
+    }
   }
 
   async findAll(instructorId: string, filters?: { institution?: string; course?: string; class?: string }): Promise<Assessment[]> {
@@ -142,29 +181,47 @@ export class AssessmentsService {
   }
 
   async getStats(instructorId: string) {
-    const assessments = await this.prisma.assessment.findMany({
-      where: { instructorId },
-      include: { assignedTo: true, classes: true }
+    const assessmentsCount = await this.prisma.assessment.count({
+      where: { instructorId }
     });
 
-    const studentSet = new Set<string>();
-    const institutionSet = new Set<string>();
-    const courseSet = new Set<string>();
-    const classSet = new Set<string>();
+    const institutionsCount = await this.prisma.institution.count({
+      where: { educatorId: instructorId }
+    });
 
-    assessments.forEach(a => {
-      a.assignedTo.forEach(s => studentSet.add(s.id));
-      if (a.institution) institutionSet.add(a.institution);
-      if (a.course) courseSet.add(a.course);
-      a.classes.forEach(c => classSet.add(c.name)); // Count unique class NAMES or IDs? Names for consistency with dashboard.
+    const coursesCount = await this.prisma.course.count({
+      where: {
+        institution: { educatorId: instructorId }
+      }
+    });
+
+    const classesCount = await this.prisma.class.count({
+      where: {
+        course: {
+          institution: { educatorId: instructorId }
+        }
+      }
+    });
+
+    // Count unique students enrolled in classes owned by the educator
+    const studentsCount = await this.prisma.student.count({
+      where: {
+        enrolledClasses: {
+          some: {
+            course: {
+              institution: { educatorId: instructorId }
+            }
+          }
+        }
+      }
     });
 
     return {
-      assessments: assessments.length,
-      students: studentSet.size,
-      institutions: institutionSet.size,
-      courses: courseSet.size,
-      classes: classSet.size
+      assessments: assessmentsCount,
+      students: studentsCount,
+      institutions: institutionsCount,
+      courses: coursesCount,
+      classes: classesCount
     };
   }
 
@@ -213,6 +270,58 @@ export class AssessmentsService {
     });
 
     return Array.from(classNames).sort();
+  }
+
+  async getHierarchy(instructorId: string) {
+    // Get all assessments with their relations
+    const assessments = await this.prisma.assessment.findMany({
+      where: { instructorId },
+      include: { classes: { select: { name: true } } }
+    });
+
+    const hierarchy = new Map<string, Map<string, Set<string>>>();
+
+    assessments.forEach(a => {
+      const inst = a.institution || 'Sem Instituição';
+      const course = a.course || 'Sem Curso';
+
+      if (!hierarchy.has(inst)) {
+        hierarchy.set(inst, new Map());
+      }
+
+      const instMap = hierarchy.get(inst)!;
+
+      if (!instMap.has(course)) {
+        instMap.set(course, new Set());
+      }
+
+      const courseSet = instMap.get(course)!;
+
+      a.classes.forEach(c => {
+        courseSet.add(c.name);
+      });
+    });
+
+    // Convert to response structure
+
+
+    const result: HierarchyInstitution[] = [];
+
+    hierarchy.forEach((coursesMap, instName) => {
+      const courses: HierarchyCourse[] = [];
+      coursesMap.forEach((classesSet, courseName) => {
+        courses.push({
+          name: courseName,
+          classes: Array.from(classesSet).sort()
+        });
+      });
+      result.push({
+        name: instName,
+        courses: courses.sort((a, b) => a.name.localeCompare(b.name))
+      });
+    });
+
+    return result.sort((a, b) => a.name.localeCompare(b.name));
   }
 
   async getStudentsByContext(instructorId: string, institution: string, course: string, className: string) {
@@ -276,7 +385,7 @@ export class AssessmentsService {
       },
       include: {
         assessment: {
-          select: { title: true, id: true }
+          select: { title: true, id: true, isActive: true }
         }
       },
       orderBy: { createdAt: 'desc' }
@@ -360,6 +469,10 @@ export class AssessmentsService {
       throw new Error('Forbidden');
     }
 
+    if (!isInstructor && !assessment.isActive) {
+      throw new Error('Assessment is inactive');
+    }
+
     // Sanitize questions for students
     if (!isInstructor) {
       assessment.questions = assessment.questions.map(q => ({
@@ -376,7 +489,11 @@ export class AssessmentsService {
       where: { id },
       // select: { title: true, description: true, institution: true, bannerUrl: true, course: true, classes: { select: { name: true }, questions: { select: { id: true } } } } // Better to use select? 
       // Nah, include is fine.
-      include: { classes: { select: { name: true } }, questions: { select: { id: true } } }
+      include: {
+        classes: { select: { name: true } },
+        questions: { select: { id: true } },
+        instructor: { select: { name: true, title: true } }
+      }
     });
 
     if (!assessment) return null;
@@ -388,12 +505,23 @@ export class AssessmentsService {
       institution: assessment.institution,
       bannerUrl: assessment.bannerUrl,
       course: assessment.course,
+      instructor: assessment.instructor,
       class: assessment.classes.map(c => c.name).join(', '), // Return joined names for public display
-      totalQuestions: assessment.questions.length
+      totalQuestions: assessment.questions.length,
+      isActive: assessment.isActive
     };
   }
 
   async update(id: string, updateAssessmentDto: UpdateAssessmentDto): Promise<Assessment> {
+    // 0. Check if assessment has submissions
+    const submissionCount = await this.prisma.submission.count({
+      where: { assessmentId: id }
+    });
+
+    if (submissionCount > 0) {
+      throw new BadRequestException('Não é possível editar uma avaliação que já possui respostas de alunos. Apenas desativar é permitido.');
+    }
+
     const { questions, classIds, mixedConfig, ...data } = updateAssessmentDto;
 
     // Validate data for update (exclude known DTO-only fields)
@@ -473,17 +601,28 @@ export class AssessmentsService {
     });
   }
 
-  remove(id: string) {
+  async remove(id: string) {
+    // Check if assessment has submissions
+    const submissionCount = await this.prisma.submission.count({
+      where: { assessmentId: id }
+    });
+
+    if (submissionCount > 0) {
+      throw new BadRequestException('Não é possível excluir uma avaliação que já possui respostas de alunos. Apenas desativar é permitido.');
+    }
+
     return this.prisma.assessment.delete({
       where: { id },
     });
   }
 
   async findForEntry(id: string) {
-    return this.prisma.assessment.findUnique({
+    const assessment = await this.prisma.assessment.findUnique({
       where: { id },
       include: { assignedTo: true, classes: { include: { students: true } } }
     });
+
+    return assessment;
   }
 
   async addUserToAssessment(assessmentId: string, userId: string) {
@@ -505,5 +644,87 @@ export class AssessmentsService {
       }
     });
     return !!submission;
+  }
+
+  async toggleStatus(id: string) {
+    const assessment = await this.prisma.assessment.findUnique({ where: { id }, select: { isActive: true } });
+    if (!assessment) throw new Error('Assessment not found');
+
+    return this.prisma.assessment.update({
+      where: { id },
+      data: { isActive: !assessment.isActive }
+    });
+  }
+  async toggleQuestionAnulment(questionId: string, instructorId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Get question and verify ownership
+      const question = await tx.question.findUnique({
+        where: { id: questionId },
+        include: { assessment: true }
+      });
+
+      if (!question || question.assessment.instructorId !== instructorId) {
+        throw new Error('Question not found or unauthorized');
+      }
+
+      // 2. Toggle status
+      const isAnulled = !(question as any).isAnulled;
+      await tx.question.update({
+        where: { id: questionId },
+        data: { isAnulled } as any
+      });
+
+      // 3. Recalculate scores for all submissions using Delta
+      const assessmentId = question.assessmentId;
+      const submissions = await tx.submission.findMany({
+        where: { assessmentId },
+        include: { answers: true }
+      });
+
+      const allQuestions = await tx.question.findMany({
+        where: { assessmentId },
+        select: { id: true, weight: true }
+      });
+
+      const totalWeightDefined = allQuestions.reduce((sum, q) => sum + (q.weight || 0), 0);
+      const useWeights = totalWeightDefined > 0;
+      const defaultWeight = 100 / allQuestions.length;
+
+      const questionWeight = useWeights ? (question.weight || 0) : defaultWeight;
+
+      for (const sub of submissions) {
+        // Find if student got this specific question correct originally
+        const answer = sub.answers.find(a => a.questionId === questionId);
+        const wasCorrect = answer ? !!answer.isCorrect : false; // Treat missing answer as incorrect
+
+        let currentScore = sub.score || 0;
+
+        if (isAnulled) {
+          // Question is now Annullled (free points for everyone)
+          // If student got WRONG originally, they gain points.
+          // If they got RIGHT originally, they already had points, so no change.
+          if (!wasCorrect) {
+            currentScore += questionWeight;
+          }
+        } else {
+          // Question is RESTORED (points only for correct answers)
+          // If student got WRONG originally, we remove the "free" points they got from annulment.
+          // If they got RIGHT originally, they keep their points.
+          if (!wasCorrect) {
+            currentScore -= questionWeight;
+          }
+        }
+
+        // Clamp score (0-100)
+        currentScore = Math.min(Math.max(currentScore, 0), 100);
+
+        await tx.submission.update({
+          where: { id: sub.id },
+          data: { score: currentScore }
+        });
+      }
+
+      return { isAnulled };
+    });
   }
 }

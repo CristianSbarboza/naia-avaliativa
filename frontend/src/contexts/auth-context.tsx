@@ -15,6 +15,7 @@ interface AuthContextType {
     user: User | null
     loading: boolean
     isAuthenticated: boolean
+    token: string | null
     login: (token: string, user: User) => void
     logout: () => void
 }
@@ -23,6 +24,7 @@ const AuthContext = createContext<AuthContextType>({
     user: null,
     loading: true,
     isAuthenticated: false,
+    token: null,
     login: () => { },
     logout: () => { },
 })
@@ -47,12 +49,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 // If we have a token but no user, fetch the user
                 const response = await api.get("/auth/me")
                 setUser(response.data)
-            } catch (error) {
-                console.error("Failed to load user", error)
+            } catch (error: any) {
+                // If 401, it means token expired or invalid. No need to log error stack.
+                if (error.response?.status !== 401) {
+                    console.error("Failed to load user", error)
+                }
+
                 localStorage.removeItem("token")
                 setUser(null)
-                // Only redirect if effectively on a protected route (dashboard)
-                if (pathname.startsWith("/dashboard") || pathname.startsWith("/student")) {
+
+                // Redirect if not on public auth pages
+                if (!pathname.startsWith("/auth") && !pathname.startsWith("/public")) {
                     router.push("/auth/login")
                 }
             } finally {
@@ -76,7 +83,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     return (
-        <AuthContext.Provider value={{ user, loading, isAuthenticated: !!user, login, logout }}>
+        <AuthContext.Provider value={{
+            user,
+            loading,
+            isAuthenticated: !!user,
+            token: typeof window !== 'undefined' ? localStorage.getItem("token") : null,
+            login,
+            logout
+        }}>
             {children}
         </AuthContext.Provider>
     )

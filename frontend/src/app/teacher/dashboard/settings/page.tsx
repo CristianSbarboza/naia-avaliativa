@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Lock, User } from "lucide-react"
+import { Lock, User, Save } from "lucide-react"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { SuccessModal } from "@/components/ui/success-modal"
 import { ErrorModal } from "@/components/ui/error-modal"
 
@@ -18,6 +19,7 @@ export default function SettingsPage() {
     const [oldPassword, setOldPassword] = useState("")
     const [newPassword, setNewPassword] = useState("")
     const [changing, setChanging] = useState(false)
+    const [updatingProfile, setUpdatingProfile] = useState(false)
 
     // Modals
     const [successModal, setSuccessModal] = useState({ open: false, title: "", description: "" })
@@ -64,6 +66,31 @@ export default function SettingsPage() {
         }
     }
 
+    const handleUpdateProfile = async (e: React.FormEvent) => {
+        e.preventDefault()
+        setUpdatingProfile(true)
+        try {
+            const res = await api.post("/auth/profile", {
+                name: user.name,
+                title: user.title
+            })
+            setUser(res.data)
+            setSuccessModal({
+                open: true,
+                title: "Perfil atualizado!",
+                description: "Suas informações foram salvas com sucesso."
+            })
+        } catch (error: any) {
+            setErrorModal({
+                open: true,
+                title: "Erro ao atualizar perfil",
+                description: error.response?.data?.message || "Ocorreu um erro ao salvar."
+            })
+        } finally {
+            setUpdatingProfile(false)
+        }
+    }
+
     if (loading) return <div className="p-8">Carregando...</div>
 
     return (
@@ -84,18 +111,47 @@ export default function SettingsPage() {
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                    <div className="grid gap-2">
-                        <Label>Nome Completo</Label>
-                        <Input value={user?.name || ""} disabled className="bg-muted" />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label>E-mail</Label>
-                        <Input value={user?.email || ""} disabled className="bg-muted" />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label>Função</Label>
-                        <Input value={user?.role === 'EDUCATOR' ? 'Educador' : user?.role} disabled className="bg-muted" />
-                    </div>
+                    <form onSubmit={handleUpdateProfile} className="space-y-4">
+                        <div className="grid gap-2">
+                            <Label>Título (Opcional)</Label>
+                            <Select value={user?.title || ""} onValueChange={(v) => setUser({ ...user, title: v })}>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Selecione um título (ex: Prof.)" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Dr.">Dr.</SelectItem>
+                                    <SelectItem value="Dra.">Dra.</SelectItem>
+                                    <SelectItem value="Me.">Me.</SelectItem>
+                                    <SelectItem value="Ma.">Ma.</SelectItem>
+                                    <SelectItem value="Prof.">Prof.</SelectItem>
+                                    <SelectItem value="Profa.">Profa.</SelectItem>
+                                    <SelectItem value="Instrutor">Instrutor</SelectItem>
+                                    <SelectItem value="Monitor">Monitor</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label>Nome Completo</Label>
+                            <Input
+                                value={user?.name || ""}
+                                onChange={(e) => setUser({ ...user, name: e.target.value })}
+                                className="bg-background"
+                            />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label>E-mail</Label>
+                            <Input value={user?.email || ""} disabled className="bg-muted" />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label>Função</Label>
+                            <Input value={user?.role === 'EDUCATOR' ? 'Educador' : user?.role} disabled className="bg-muted" />
+                        </div>
+                        <div className="flex justify-end">
+                            <Button type="submit" disabled={updatingProfile} variant="secondary">
+                                {updatingProfile ? "Salvando..." : "Salvar Informações"}
+                            </Button>
+                        </div>
+                    </form>
                 </CardContent>
             </Card>
 

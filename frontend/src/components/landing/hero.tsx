@@ -1,64 +1,110 @@
 "use client"
 
-import { motion } from "framer-motion"
+import { motion, useScroll, useTransform } from "framer-motion"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
-import { ArrowRight, Sparkles } from "lucide-react"
+import { ArrowRight, Sparkles, Wand2, Calculator, Languages } from "lucide-react"
+import { useRef } from "react"
 
 export function Hero() {
+    const targetRef = useRef<HTMLDivElement>(null)
+    const { scrollYProgress } = useScroll({
+        target: targetRef,
+        offset: ["start start", "end start"],
+    })
+
+    const opacity = useTransform(scrollYProgress, [0, 0.5], [1, 0])
+    const scale = useTransform(scrollYProgress, [0, 0.5], [1, 0.9])
+    const y = useTransform(scrollYProgress, [0, 0.5], [0, 50])
+
     return (
-        <section className="relative min-h-[90vh] flex items-center justify-center overflow-hidden py-20 lg:py-32">
-            {/* Background Effects */}
-            <div className="absolute inset-0 z-0">
-                <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[120px] animate-blob" />
-                <div className="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] bg-blue-500/20 rounded-full blur-[120px] animate-blob animation-delay-2000" />
-                <div className="absolute top-[30%] left-[40%] w-[30%] h-[30%] bg-orange-500/20 rounded-full blur-[100px] animate-blob animation-delay-4000" />
-            </div>
+        <section ref={targetRef} className="relative min-h-[95vh] flex items-center justify-center overflow-hidden py-20 lg:py-32">
+
 
             <div className="container relative z-10 mx-auto px-6 text-center">
                 <motion.div
-                    initial={{ opacity: 0, y: 30 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.8, ease: "easeOut" }}
-                    className="max-w-5xl mx-auto space-y-8"
+                    style={{ opacity, scale, y }}
+                    className="max-w-6xl mx-auto space-y-8"
                 >
                     <motion.div
                         initial={{ opacity: 0, scale: 0.9 }}
                         animate={{ opacity: 1, scale: 1 }}
-                        transition={{ delay: 0.2 }}
-                        className="inline-flex items-center rounded-full border border-orange-500/30 bg-orange-500/10 px-4 py-1.5 text-sm font-semibold text-orange-600 dark:text-orange-400 mb-6 backdrop-blur-sm"
+                        transition={{ delay: 0.2, type: "spring" }}
+                        className="inline-flex items-center rounded-full border border-orange-500/30 px-6 py-2 text-sm font-semibold text-orange-600 dark:text-orange-400 mb-6 cursor-pointer hover:bg-orange-500/10 transition-colors"
                     >
-                        <Sparkles className="mr-2 h-4 w-4" />
-                        <span className="font-medium">Educação com IA</span>
+                        <Sparkles className="mr-2 h-4 w-4 animate-pulse" />
+                        <span className="font-medium">Nova IA Gemini 2.0 Integrada</span>
                     </motion.div>
 
-                    <h1 className="text-4xl md:text-6xl lg:text-7xl font-black tracking-tight leading-[1.1] md:leading-[1.1] bg-clip-text text-transparent bg-gradient-to-b from-foreground to-foreground/70">
+                    <h1 className="text-5xl md:text-7xl lg:text-8xl font-black tracking-tight leading-[1.1] md:leading-[1.0] bg-clip-text text-transparent bg-gradient-to-b from-foreground to-foreground/60 pb-4">
                         O futuro da educação é <br className="hidden md:block" />
                         <span className="bg-clip-text text-transparent bg-gradient-to-r from-orange-500 via-orange-600 to-red-600 animate-gradient-x">
                             humano e inteligente
                         </span>
                     </h1>
 
-                    <p className="text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-                        Crie, aplique e corrija provas em segundos.
-                        <span className="block mt-2 text-foreground/80 font-medium">Produtividade e segurança para sua instituição.</span>
+                    <p className="text-xl md:text-2xl text-muted-foreground max-w-3xl mx-auto leading-relaxed pt-4">
+                        A plataforma que <span className="text-foreground font-semibold">elimina a burocracia</span> da correção de provas e devolve seu tempo para o que importa: <span className="text-foreground font-semibold">ensinar</span>.
                     </p>
 
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.5 }}
-                        className="flex flex-col sm:flex-row items-center justify-center gap-6 pt-10"
-                    >
-                        <Link href="/auth/register" className="w-full sm:w-auto">
-                            <Button size="lg" className="w-full sm:w-auto h-14 px-8 text-lg rounded-full shadow-2xl shadow-orange-500/20 hover:shadow-orange-500/40 transition-all hover:scale-105 bg-orange-600 hover:bg-orange-700 text-white border-none">
-                                Começar Agora <ArrowRight className="ml-2 h-5 w-5" />
-                            </Button>
-                        </Link>
 
-                    </motion.div>
+
+                    {/* Floating Feature Badges */}
+                    <div className="absolute top-1/2 left-0 -translate-y-1/2 hidden xl:flex flex-col gap-4 -ml-20 opacity-80 pointer-events-none">
+                        <motion.div
+                            initial={{ x: -100, opacity: 0 }}
+                            animate={{ x: 0, opacity: 1 }}
+                            transition={{ delay: 1, duration: 0.8 }}
+                            className="border p-3 rounded-2xl shadow-xl flex items-center gap-3 w-fit rotate-[-6deg] bg-transparent"
+                        >
+                            <div className="bg-blue-100 p-2 rounded-lg text-blue-600"><Calculator className="w-5 h-5" /></div>
+                            <div className="text-sm font-bold">Matemática</div>
+                        </motion.div>
+                        <motion.div
+                            initial={{ x: -100, opacity: 0 }}
+                            animate={{ x: 0, opacity: 1 }}
+                            transition={{ delay: 1.2, duration: 0.8 }}
+                            className="border p-3 rounded-2xl shadow-xl flex items-center gap-3 w-fit translate-x-8 rotate-[-3deg] bg-transparent"
+                        >
+                            <div className="bg-purple-100 p-2 rounded-lg text-purple-600"><Languages className="w-5 h-5" /></div>
+                            <div className="text-sm font-bold">Idiomas</div>
+                        </motion.div>
+                    </div>
+
+                    <div className="absolute top-1/2 right-0 -translate-y-1/2 hidden xl:flex flex-col gap-4 -mr-20 opacity-80 pointer-events-none">
+                        <motion.div
+                            initial={{ x: 100, opacity: 0 }}
+                            animate={{ x: 0, opacity: 1 }}
+                            transition={{ delay: 1, duration: 0.8 }}
+                            className="border p-3 rounded-2xl shadow-xl flex items-center gap-3 w-fit rotate-[6deg] bg-transparent"
+                        >
+                            <div className="bg-green-100 p-2 rounded-lg text-green-600"><div className="w-5 h-5 font-serif font-bold italic">A+</div></div>
+                            <div className="text-sm font-bold">Correção</div>
+                        </motion.div>
+                        <motion.div
+                            initial={{ x: 100, opacity: 0 }}
+                            animate={{ x: 0, opacity: 1 }}
+                            transition={{ delay: 1.2, duration: 0.8 }}
+                            className="border p-3 rounded-2xl shadow-xl flex items-center gap-3 w-fit -translate-x-8 rotate-[3deg] bg-transparent"
+                        >
+                            <div className="bg-amber-100 p-2 rounded-lg text-amber-600"><Wand2 className="w-5 h-5" /></div>
+                            <div className="text-sm font-bold">IA Generativa</div>
+                        </motion.div>
+                    </div>
+
                 </motion.div>
             </div>
+
+            {/* Scroll Indicator */}
+            <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 2, duration: 1 }}
+                className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 text-muted-foreground animate-bounce"
+            >
+                <span className="text-xs font-medium uppercase tracking-widest">Descubra</span>
+                <div className="w-1 h-12 rounded-full bg-gradient-to-b from-muted to-muted-foreground/50" />
+            </motion.div>
         </section>
     )
 }

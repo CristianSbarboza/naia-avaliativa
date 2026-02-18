@@ -160,6 +160,7 @@ export function QuestionListEditor({ questions, onChange }: QuestionListEditorPr
                                 {q.bloomLevel && <Badge variant="secondary" className="text-xs">{translateBloomLevel(q.bloomLevel)}</Badge>}
                             </div>
                             <Button
+                                type="button"
                                 variant="ghost"
                                 size="icon"
                                 className="text-muted-foreground hover:text-destructive transition-colors"
@@ -236,10 +237,10 @@ export function QuestionListEditor({ questions, onChange }: QuestionListEditorPr
             ))}
 
             <div className="flex gap-4 justify-center pt-4 border-t border-dashed">
-                <Button variant="outline" onClick={() => addQuestion('MULTIPLE_CHOICE')}>
+                <Button type="button" variant="outline" onClick={() => addQuestion('MULTIPLE_CHOICE')}>
                     <Plus className="w-4 h-4 mr-2" /> Adicionar Múltipla Escolha
                 </Button>
-                <Button variant="outline" onClick={() => addQuestion('DISCURSIVE')}>
+                <Button type="button" variant="outline" onClick={() => addQuestion('DISCURSIVE')}>
                     <Plus className="w-4 h-4 mr-2" /> Adicionar Discursiva
                 </Button>
             </div>

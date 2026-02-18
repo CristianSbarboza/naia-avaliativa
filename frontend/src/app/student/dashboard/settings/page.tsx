@@ -89,6 +89,36 @@ export default function StudentSettingsPage() {
                         <Input value={user?.name || ""} disabled className="bg-muted" />
                     </div>
                     <div className="grid gap-2">
+                        <Label>Nome Social (Como prefere ser chamado)</Label>
+                        <div className="flex gap-2">
+                            <Input
+                                placeholder="Digite seu nome social"
+                                value={user?.socialName || ""}
+                                onChange={(e) => setUser({ ...user, socialName: e.target.value })}
+                            />
+                            <Button
+                                onClick={async () => {
+                                    try {
+                                        await api.post("/auth/profile", { socialName: user.socialName })
+                                        setSuccessModal({
+                                            open: true,
+                                            title: "Perfil atualizado!",
+                                            description: "Seu nome social foi salvo com sucesso."
+                                        })
+                                    } catch (error) {
+                                        setErrorModal({
+                                            open: true,
+                                            title: "Erro ao atualizar",
+                                            description: "Não foi possível salvar seu nome social. Tente novamente."
+                                        })
+                                    }
+                                }}
+                            >
+                                Salvar
+                            </Button>
+                        </div>
+                    </div>
+                    <div className="grid gap-2">
                         <Label>E-mail</Label>
                         <Input value={user?.email || ""} disabled className="bg-muted" />
                     </div>

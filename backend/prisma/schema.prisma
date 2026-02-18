@@ -78,6 +78,7 @@ model Educator {
   id        String   @id @default(uuid())
   email     String   @unique
   name      String
+  title     String?  // Dr., Prof., Me., etc.
   googleId  String?  @unique
   password  String?
   role      Role     @default(EDUCATOR)
@@ -98,7 +99,9 @@ model Student {
                    // User asked for "login with email and phone". 
                    // Let's keep phone optional in schema but required in logic if used as password.
   socialName String?
+  password  String?  // Hashed phone number for auth
   role      Role     @default(STUDENT)
+  mustChangePassword Boolean @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -117,6 +120,7 @@ model Assessment {
   instructorId String
   institution String?
   course      String?
+  isActive    Boolean    @default(true)
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
@@ -137,8 +141,9 @@ model Question {
   bloomLevel   BloomLevel
   content      String   @db.Text
   options      Json?        // For multiple choice: ["Op A", "Op B", ...]
-  correctAnswer String?     // For auto-grading MC, or reference for AI
+  correctAnswer String?     @db.Text // For auto-grading MC, or reference for AI
   weight       Float?       // Custom weight for the question (default distribution if null)
+  isAnulled    Boolean      @default(false)
   
   assessment   Assessment   @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
   answers      Answer[]

@@ -35,6 +35,7 @@ export function AssessmentCoverPreview({ bannerUrl, title }: AssessmentCoverPrev
                                 <div>
                                     <CardTitle className="text-lg">{displayTitle}</CardTitle>
                                     <p className="text-xs text-muted-foreground mt-1">Instituição • Curso</p>
+                                    <p className="text-xs text-muted-foreground font-medium mt-0.5">Prof. Nome do Instrutor</p>
                                 </div>
                                 <span className="bg-green-100 text-green-800 text-[10px] px-2 py-0.5 rounded-full">
                                     Pública

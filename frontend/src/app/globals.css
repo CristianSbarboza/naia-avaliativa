@@ -12,7 +12,6 @@
   --color-secondary-foreground: var(--secondary-foreground);
 
   --color-card: var(--card);
-  --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
 
   --color-popover: var(--popover);
@@ -99,71 +98,46 @@
 }
 
 :root {
-  /* Premium Light Mode - Cool Grey Theme */
-  --background: #f1f5f9;
-  /* Slate 100 - Clean Light Grey */
+  --background: #ffffff;
   --foreground: #1c1917;
-  /* Stone 950 - Warm Black */
 
-  /* Brand Blue (Primary) - Trustworthy & Deep */
   --primary: #2563eb;
-  /* Blue 600 */
   --primary-foreground: #ffffff;
 
-  /* Brand Orange (Secondary) - Vibrant & Energetic */
   --secondary: #f97316;
-  /* Orange 500 */
   --secondary-foreground: #ffffff;
 
-  /* Surfaces */
   --card: #ffffff;
-  /* Keep cards white for clean contrast */
   --card-foreground: #1c1917;
 
   --popover: #ffffff;
   --popover-foreground: #1c1917;
 
-  --muted: #e2e8f0;
-  /* Slate 200 */
+  --muted: #f1f5f9;
   --muted-foreground: #64748b;
-  /* Slate 500 */
 
-  --border: #cbd5e1;
-  /* Slate 300 */
+  --border: #e2e8f0;
   --input: #e2e8f0;
 }
 
 .dark {
-  /* Premium Dark Mode - Deep Slate */
   --background: #020617;
-  /* Slate 950 */
   --foreground: #f8fafc;
-  /* Slate 50 */
 
-  /* Adjusted Primary for Dark Mode (Slightly lighter to pop) */
   --primary: #3b82f6;
-  /* Blue 500 */
   --primary-foreground: #ffffff;
 
-  /* Adjusted Secondary */
   --secondary: #fb923c;
-  /* Orange 400 */
   --secondary-foreground: #0f172a;
 
-  /* Surfaces - Glassy Dark */
   --card: #0f172a;
-  /* Slate 900 */
-  --card: #0f172a;
-  /* Slate 900 */
   --card-foreground: #f8fafc;
 
   --popover: #0f172a;
   --popover-foreground: #f8fafc;
 
   --muted: #1e293b;
-  /* Slate 800 */
   --muted-foreground: #94a3b8;
-  /* Slate 400 */
 
   --border: #1e293b;
   --input: #1e293b;

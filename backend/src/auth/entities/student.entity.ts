@@ -6,7 +6,9 @@ export class Student {
     name: string;
     phone?: string | null;
     socialName?: string | null;
+    password?: string | null;
     role: Role;
+    mustChangePassword: boolean;
     createdAt: Date;
     updatedAt: Date;
 

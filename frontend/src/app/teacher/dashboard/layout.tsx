@@ -1,9 +1,10 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ThemeToggle } from "@/components/theme-toggle"
+import api from "@/lib/api"
 import { Button } from "@/components/ui/button"
 import {
     LayoutDashboard,
@@ -25,6 +26,11 @@ export default function DashboardLayout({
     const pathname = usePathname()
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
     const [openAlert, setOpenAlert] = useState(false)
+    const [user, setUser] = useState<any>(null)
+
+    useEffect(() => {
+        api.get("/auth/me").then(res => setUser(res.data)).catch(console.error)
+    }, [])
 
     const navItems = [
         { name: "Início", href: "/teacher/dashboard", icon: LayoutDashboard },
@@ -67,6 +73,12 @@ export default function DashboardLayout({
                     })}
                 </nav>
                 <div className="p-4 border-t border-border/40">
+                    {user && (
+                        <div className="mb-4 px-2">
+                            <p className="text-sm font-semibold">{user.title ? `${user.title} ` : ""}{user.name}</p>
+                            <p className="text-xs text-muted-foreground truncate" title={user.email}>{user.email}</p>
+                        </div>
+                    )}
                     <div className="flex flex-col gap-1 mb-4">
                         <Link href="/teacher/dashboard/settings" className="flex items-center justify-between px-3 py-1 hover:bg-muted/50 rounded-md transition-colors group h-12">
                             <span className="text-sm font-medium pl-1">Configurações</span>
@@ -142,6 +154,11 @@ export default function DashboardLayout({
                                     </Link>
                                 ))}
                                 <div className="pt-4 mt-4 border-t space-y-2">
+                                    {user && (
+                                        <div className="mb-4 px-2">
+                                            <p className="text-sm font-semibold">{user.title ? `${user.title} ` : ""}{user.name}</p>
+                                        </div>
+                                    )}
                                     <Link href="/teacher/dashboard/settings" onClick={() => setIsMobileMenuOpen(false)}>
                                         <Button variant="ghost" className="w-full justify-start text-lg">
                                             <Settings className="mr-2 h-5 w-5" />

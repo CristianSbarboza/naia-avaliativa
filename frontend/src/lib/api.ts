@@ -19,7 +19,9 @@ api.interceptors.response.use(
         const isAssessmentEntry = error.config?.url?.includes("/enter");
         const isPublicInfo = error.config?.url?.includes("/public-info");
 
-        if (error.response?.status === 401 && !isLoginRequest && !isAssessmentEntry && !isPublicInfo) {
+        const isMeRequest = error.config?.url?.includes("/auth/me");
+
+        if (error.response?.status === 401 && !isLoginRequest && !isAssessmentEntry && !isPublicInfo && !isMeRequest) {
             localStorage.removeItem("token");
             // Only redirect if we are not already at the login page (optional, but good) 
             // OR simply rely on !isLoginRequest to avoid loop during login failure

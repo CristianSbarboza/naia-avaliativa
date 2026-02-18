@@ -10,5 +10,5 @@ export class EnterAssessmentDto {
 
     @IsString()
     @IsNotEmpty()
-    phone: string;
+    password: string;
 }

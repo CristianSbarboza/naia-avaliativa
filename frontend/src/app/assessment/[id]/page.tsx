@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { AlertModal } from "@/components/ui/alert-modal"
 import { ErrorModal } from "@/components/ui/error-modal"
+import { ChangePasswordModal } from "@/components/ui/change-password-modal"
 import { Loader2, ArrowRight, Lock, Unlock } from "lucide-react"
 import { ThemeToggle } from "@/components/theme-toggle"
 
@@ -22,6 +23,8 @@ export default function AssessmentEntryPage() {
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState(false)
     const [errorMessage, setErrorMessage] = useState("")
+    const [showChangePasswordModal, setShowChangePasswordModal] = useState(false)
+    const [pendingRedirect, setPendingRedirect] = useState("")
 
     // Form
     const [formData, setFormData] = useState({
@@ -64,25 +67,36 @@ export default function AssessmentEntryPage() {
             // For now, let's assume we ALWAYS ask for data to track results, even if public.
             // Wait, "Public" usually means "Anyone with link", but we still want to know WHO took it.
 
-            const payload = { ...formData }
+            // Mapping phone (which functions as password input) to password field for backend
+            const payload = {
+                name: formData.name,
+                email: formData.email,
+                password: formData.phone // We use the phone input as the password carrier
+            }
 
             const res = await api.post(`/assessments/${params.id}/enter`, payload)
 
             // Save token and user info
+            // Save token and user info
             localStorage.setItem("token", res.data.token)
             localStorage.setItem("user", JSON.stringify(res.data.user))
 
-            if (res.data.hasSubmitted) {
-                // If already submitted, redirect to dashboard
-                // You might want to show a toast, but typically direct redirect is fine or "router.push" with query param
-                router.push(`/student/dashboard`)
+            const nextPath = res.data.hasSubmitted ? `/student/dashboard` : `/assessment/${params.id}/exam`;
+
+            if (res.data.user.mustChangePassword) {
+                setPendingRedirect(nextPath)
+                setShowChangePasswordModal(true)
             } else {
-                // Redirect to Exam Interface
-                router.push(`/assessment/${params.id}/exam`)
+                router.push(nextPath)
             }
         } catch (err: any) {
             console.error(err)
-            setErrorMessage(err.response?.data?.message || "Erro ao entrar na avaliação.")
+            const msg = err.response?.data?.message || "";
+            if (msg === "Assessment is closed for new submissions." || msg.includes("closed")) {
+                setErrorMessage("Esta avaliação foi encerrada pelo instrutor. Novas submissões não são permitidas.")
+            } else {
+                setErrorMessage(msg || "Erro ao entrar na avaliação.")
+            }
             setError(true)
         } finally {
             setSubmitting(false)
@@ -106,6 +120,8 @@ export default function AssessmentEntryPage() {
         )
     }
 
+    // if (info.isActive === false) { ... } // Removed full block
+
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4 relative">
             <div className="absolute top-4 right-4">
@@ -114,8 +130,15 @@ export default function AssessmentEntryPage() {
             <ErrorModal
                 isOpen={error}
                 onClose={() => setError(false)}
-                title="Erro"
+                title="Acesso Negado"
                 description={errorMessage}
+            />
+            <ChangePasswordModal
+                isOpen={showChangePasswordModal}
+                onSuccess={() => {
+                    setShowChangePasswordModal(false);
+                    if (pendingRedirect) router.push(pendingRedirect);
+                }}
             />
 
             <Card className="w-full max-w-lg shadow-xl border-t-8 border-t-primary">
@@ -124,7 +147,19 @@ export default function AssessmentEntryPage() {
                         {info.isPublic ? <Unlock className="h-8 w-8" /> : <Lock className="h-8 w-8" />}
                     </div>
                     <CardTitle className="text-3xl">{info.title}</CardTitle>
+                    {!info.isActive && (
+                        <div className="mt-4 bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200 p-3 rounded-md text-sm font-medium flex items-center justify-center gap-2">
+                            <Lock className="h-4 w-4" />
+                            Avaliação Encerrada. Apenas consulta de resultados.
+                        </div>
+                    )}
                     <CardDescription className="text-lg mt-2">
+                        {info.instructor && (
+                            <span className="block mb-1 font-medium text-foreground/80">
+                                {info.instructor.title ? `${info.instructor.title} ` : ""}
+                                {info.instructor.name}
+                            </span>
+                        )}
                         {info.institution} • {info.course}
                     </CardDescription>
                 </CardHeader>
@@ -163,13 +198,17 @@ export default function AssessmentEntryPage() {
                             )}
                         </div>
                         <div className="space-y-2">
-                            <Label>Celular / WhatsApp</Label>
+                            <Label>Senha</Label>
                             <Input
                                 required
-                                placeholder="(00) 00000-0000"
+                                type="password"
+                                placeholder="Sua senha"
                                 value={formData.phone}
                                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                             />
+                            <p className="text-xs text-muted-foreground">
+                                * Se for seu primeiro acesso, use seu número de celular como senha.
+                            </p>
                         </div>
 
                         <Button type="submit" className="w-full mt-6" size="lg" disabled={submitting}>

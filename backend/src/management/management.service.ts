@@ -1,4 +1,4 @@
-import { Injectable, ConflictException, NotFoundException } from '@nestjs/common';
+import { Injectable, ConflictException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
 import { Institution } from './entities/institution.entity';
@@ -184,12 +184,16 @@ export class ManagementService {
 
         if (!user) {
             // Create new student
+            // Create new student
+            const hashedPassword = data.phone ? await bcrypt.hash(data.phone, 10) : undefined;
+
             user = await this.prisma.student.create({
                 data: {
                     name: data.name,
                     socialName: data.socialName,
                     email: data.email,
                     phone: data.phone,
+                    password: hashedPassword,
                     role: 'STUDENT',
                 }
             });
@@ -224,8 +228,15 @@ export class ManagementService {
             select: {
                 id: true,
                 name: true,
-                course: { select: { name: true, institution: { select: { name: true } } } },
+                course: { select: { id: true, name: true, institution: { select: { id: true, name: true } } } },
                 students: {
+                    select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        socialName: true,
+                        phone: true
+                    },
                     orderBy: { name: 'asc' }
                 }
             }
@@ -244,7 +255,9 @@ export class ManagementService {
                 studentsMap.get(s.id).classes.push({
                     id: c.id,
                     name: c.name,
+                    courseId: c.course.id,
                     course: c.course.name,
+                    institutionId: c.course.institution.id,
                     institution: c.course.institution.name
                 });
             });
@@ -254,6 +267,15 @@ export class ManagementService {
     }
 
     async updateStudent(id: string, data: { name?: string; socialName?: string; email?: string; phone?: string }): Promise<Student> {
+        // Check if student has submissions
+        const submissionCount = await this.prisma.submission.count({
+            where: { studentId: id }
+        });
+
+        if (submissionCount > 0) {
+            throw new ForbiddenException('Não é possível alterar os dados de um aluno que já realizou avaliações.');
+        }
+
         return this.prisma.student.update({
             where: { id },
             data

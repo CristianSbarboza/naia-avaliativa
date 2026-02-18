@@ -46,6 +46,12 @@ export default function SubmissionReportPage() {
                 <div>
                     <h1 className="font-bold text-2xl leading-tight">{submission.assessment.title}</h1>
                     <p className="text-sm text-muted-foreground">Relatório de Desempenho</p>
+                    {submission.assessment.instructor && (
+                        <p className="text-sm text-muted-foreground font-medium">
+                            {submission.assessment.instructor.title ? `${submission.assessment.instructor.title} ` : ""}
+                            {submission.assessment.instructor.name}
+                        </p>
+                    )}
                 </div>
             </div>
 
@@ -107,10 +113,19 @@ export default function SubmissionReportPage() {
                                     <div className="mt-2">
                                         <div className="text-xs font-bold text-muted-foreground uppercase tracking-wide mb-1 flex items-center gap-1">
                                             Gabarito / Esperado
-                                            {q.type === 'MULTIPLE_CHOICE' && answer?.studentAnswer === q.correctAnswer && <Badge className="ml-2 bg-green-500 hover:bg-green-600">Correto</Badge>}
+                                            {q.isAnulled ? (
+                                                <Badge className="ml-2 bg-yellow-500 hover:bg-yellow-600">QUESTÃO ANULADA</Badge>
+                                            ) : (
+                                                q.type === 'MULTIPLE_CHOICE' && answer?.studentAnswer === q.correctAnswer && <Badge className="ml-2 bg-green-500 hover:bg-green-600">Correto</Badge>
+                                            )}
                                         </div>
+                                        {q.isAnulled && (
+                                            <p className="text-sm text-yellow-600 mb-2 font-medium">
+                                                * Pontuação integral atribuída a todos os alunos.
+                                            </p>
+                                        )}
                                         <div className="p-2 bg-yellow-50 dark:bg-yellow-900/20 rounded border border-yellow-100 dark:border-yellow-900 text-sm opacity-80">
-                                            {q.correctAnswer || "Não definido"}
+                                            {q.correctAnswer || "Gabarito feito pela IA"}
                                         </div>
                                     </div>
 

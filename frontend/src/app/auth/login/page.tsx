@@ -11,6 +11,7 @@ import { Icons } from "@/components/icons"
 import api from "@/lib/api"
 
 import { ErrorModal } from "@/components/ui/error-modal"
+import { ChangePasswordModal } from "@/components/ui/change-password-modal"
 
 import { useAuth } from "@/contexts/auth-context"
 
@@ -21,6 +22,7 @@ export default function LoginPage() {
     const { login } = useAuth()
     const [isLoading, setIsLoading] = useState(false)
     const [showError, setShowError] = useState(false)
+    const [showChangePasswordModal, setShowChangePasswordModal] = useState(false)
     const [showPassword, setShowPassword] = useState(false)
     const [selectedRole, setSelectedRole] = useState<'EDUCATOR' | 'STUDENT' | null>(null)
     const [formData, setFormData] = useState({
@@ -56,10 +58,14 @@ export default function LoginPage() {
 
             login(response.data.access_token, user)
 
-            if (user && user.role === 'STUDENT') {
-                router.push("/student/dashboard");
+            if (user && user.role === 'STUDENT' && user.mustChangePassword) {
+                setShowChangePasswordModal(true)
             } else {
-                router.push("/teacher/dashboard");
+                if (user && user.role === 'STUDENT') {
+                    router.push("/student/dashboard");
+                } else {
+                    router.push("/teacher/dashboard");
+                }
             }
         } catch (error) {
             console.error("Login failed", error)
@@ -277,6 +283,13 @@ export default function LoginPage() {
                 description={selectedRole === 'EDUCATOR'
                     ? "Não foi possível entrar. Verifique seu email e senha."
                     : "Não foi possível acessar. Verifique se seus dados conferem com o cadastro realizado pelo educador."}
+            />
+            <ChangePasswordModal
+                isOpen={showChangePasswordModal}
+                onSuccess={() => {
+                    setShowChangePasswordModal(false)
+                    router.push("/student/dashboard")
+                }}
             />
         </>
     )

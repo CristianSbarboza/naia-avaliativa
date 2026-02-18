@@ -13,8 +13,6 @@ export class AiService {
     this.model = this.genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
   }
 
-
-
   async generateQuestions(config: GenerateAssessmentDto) {
     const { topic, difficulty, type, totalQuestions, mixedConfig, institution, course, classes } = config;
 
@@ -36,6 +34,53 @@ export class AiService {
       Classes: ${classes?.join(', ') || 'N/A'}
     `;
 
+    let exampleJson = '';
+    if (type === 'MULTIPLE_CHOICE') {
+      exampleJson = `
+      {
+        "questions": [
+          {
+            "type": "MULTIPLE_CHOICE",
+            "content": "Question text...",
+            "options": ["Option A", "Option B", "Option C", "Option D"],
+            "correctAnswer": "Option A",
+            "bloomLevel": "REMEMBER"
+          }
+        ]
+      }`;
+    } else if (type === 'DISCURSIVE') {
+      exampleJson = `
+      {
+        "questions": [
+          {
+            "type": "DISCURSIVE",
+            "content": "Explain concept X...",
+            "bloomLevel": "UNDERSTAND",
+            "options": [],
+            "correctAnswer": null
+          }
+        ]
+      }`;
+    } else {
+      exampleJson = `
+      {
+        "questions": [
+          {
+            "type": "MULTIPLE_CHOICE",
+            "content": "Question text...",
+            "options": ["Option A", "Option B", "Option C", "Option D"],
+            "correctAnswer": "Option A",
+            "bloomLevel": "REMEMBER"
+          },
+          {
+            "type": "DISCURSIVE",
+            "content": "Explain concept X...",
+            "bloomLevel": "UNDERSTAND"
+          }
+        ]
+      }`;
+    }
+
     const prompt = `
       Create an assessment for the following context:
       ${context}
@@ -45,21 +90,15 @@ export class AiService {
 
       Requirements:
       ${typeInstruction}
+      - STRICTLY follow the question count and type requested above.
+      - Do NOT generate questions of types not requested.
       - For multiple choice questions, provide 4 options and indicate the correct answer.
-            "content": "Question text...",
-            "bloomLevel": "REMEMBER"
-          },
-          {
-            "type": "MULTIPLE_CHOICE",
-            "content": "Question text...",
-            "options": ["Op A", "Op B", "Op C", "Op D"],
-            "correctAnswer": "Op A",
-            "bloomLevel": "REMEMBER"
-          }
-        ]
-      }
+      
+      Example of expected JSON response:
+      ${exampleJson}
       
       Valid Bloom Levels: "REMEMBER", "UNDERSTAND", "APPLY", "ANALYZE", "EVALUATE", "CREATE". Use exactly these uppercase strings.
+      IMPORTANT: Return ONLY the JSON object. Do not include markdown formatting like \`\`\`json ... \`\`\`.
     `;
 
     try {
@@ -69,9 +108,13 @@ export class AiService {
       });
       const response = await result.response;
       const text = response.text();
-      // Simple cleanup to ensure JSON parsing if markdown code blocks are returned
+
+      // Cleanup and extraction
       const jsonString = text.replace(/```json/g, '').replace(/```/g, '').trim();
-      const parsed = JSON.parse(jsonString);
+      const jsonMatch = jsonString.match(/\{[\s\S]*\}/);
+      const finalJson = jsonMatch ? jsonMatch[0] : jsonString;
+
+      const parsed = JSON.parse(finalJson);
 
       // Sanitization to ensure enum validity
       const validBloomLevels = ["REMEMBER", "UNDERSTAND", "APPLY", "ANALYZE", "EVALUATE", "CREATE"];
@@ -96,7 +139,7 @@ export class AiService {
       this.logger.error('Error generating questions', error.stack);
 
       if (true) {
-        this.logger.warn(`API Error (${error?.status || 'Unknown'}). Returning mock questions for development.`);
+        this.logger.warn(`API Error(${error?.status || 'Unknown'}). Returning mock questions for development.`);
         return {
           questions: [
             {
@@ -132,13 +175,14 @@ export class AiService {
     const questionsAndAnswers = submission.answers.map((ans: any) => {
       const question = submission.assessment.questions.find((q: any) => q.id === ans.questionId);
       return `
+ID: ${question.id}
 Question: ${question.content}
 Type: ${question.type}
 Weight: ${question.weight !== null ? question.weight : 'Auto-distributed'}
 Bloom Level: ${question.bloomLevel}
 Student Answer: ${ans.studentAnswer}
 Correct Answer (Reference for AI): ${question.correctAnswer || 'N/A'}
-      `;
+`;
     }).join('\n---\n');
 
     const prompt = `
@@ -157,8 +201,14 @@ ${questionsAndAnswers}
 # INSTRUÇÕES DE SAÍDA
 Gere um JSON com a seguinte estrutura:
 {
-  "score": number, // Nota de 0 a 100. SE OS PESOS ESTIVEREM DEFINIDOS NAS QUESTÕES: A nota deve ser a soma dos pesos das questões corretas (normalizada para 0-100 se necessário). Se não houver pesos, mantenha a lógica padrão.
-  "report": string // O relatório completo em Markdown. IMPORTANTE: Como este é um valor de string JSON, você DEVE escapar todas as aspas duplas internas com barra invertida (\"), e não deve quebrar linha literal no JSON (use \n para quebras de linha).
+  "score": number, // Nota de 0 a 100 calculated by you based on weights.
+  "report": string, // The markdown report.
+  "correctionDetails": [ // Array detailed correction for system use
+    {
+      "questionId": "string",
+      "isCorrect": boolean
+    }
+  ]
 }
 
 # ESTRUTURA DO RELATÓRIO (para o campo 'report')
@@ -217,11 +267,7 @@ Gere um JSON com a seguinte estrutura:
       }
     } catch (error: any) {
       this.logger.error('Error evaluating submission', error.stack);
-      // Fallback
-      return {
-        score: 0,
-        report: `Erro na geração do relatório: ${error.message}. Detalhes técnicos foram registrados.`
-      };
+      throw error; // Propagate error to trigger fallback in SubmissionsService
     }
   }
 }

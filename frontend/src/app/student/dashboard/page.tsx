@@ -86,6 +86,12 @@ export default function StudentDashboardPage() {
                                             {sub.assessment?.title || "Avaliação Sem Título"}
                                         </CardTitle>
                                         <CardDescription className="line-clamp-1">
+                                            {sub.assessment?.instructor && (
+                                                <span className="block mb-1 text-xs text-muted-foreground font-medium">
+                                                    {sub.assessment.instructor.title ? `${sub.assessment.instructor.title} ` : ""}
+                                                    {sub.assessment.instructor.name}
+                                                </span>
+                                            )}
                                             {sub.assessment?.institution}
                                         </CardDescription>
                                     </CardHeader>

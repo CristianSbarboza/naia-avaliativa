@@ -46,20 +46,47 @@ export class SubmissionsService {
         }
       });
 
-      this.logger.log('Step 3: Evaluating with AI...');
-      const evaluation = await this.aiService.evaluateSubmission(fullSubmission);
-      this.logger.log(`AI Evaluation Score: ${evaluation.score}`);
+      try {
+        this.logger.log('Step 3: Evaluating with AI...');
+        const evaluation = await this.aiService.evaluateSubmission(fullSubmission);
+        this.logger.log(`AI Evaluation Score: ${evaluation.score}`);
 
-      this.logger.log('Step 4: Updating submission with feedback...');
-      const updated = await this.prisma.submission.update({
-        where: { id: submission.id },
-        data: {
-          score: evaluation.score,
-          feedback: evaluation.report
-        },
-        include: { answers: true }
-      });
-      return updated;
+        this.logger.log('Step 4: Updating submission with feedback...');
+        const updated = await this.prisma.submission.update({
+          where: { id: submission.id },
+          data: {
+            score: evaluation.score,
+            feedback: evaluation.report
+          },
+          include: { answers: true }
+        });
+
+        // Step 4.5: Update individual answers with correctness and feedback if available
+        if (evaluation.correctionDetails) {
+          for (const detail of evaluation.correctionDetails) {
+            await this.prisma.answer.updateMany({
+              where: { submissionId: submission.id, questionId: detail.questionId },
+              data: { isCorrect: detail.isCorrect }
+            });
+          }
+        }
+
+        return updated;
+      } catch (aiError) {
+        this.logger.error(`AI Evaluation failed: ${aiError.message}`, aiError.stack);
+
+        // Fallback: Save as manual review with user-friendly message
+        const updated = await this.prisma.submission.update({
+          where: { id: submission.id },
+          data: {
+            score: null, // No score generated
+            manualScore: true, // Flag for manual review
+            feedback: "Infelizmente tivemos problemas ao corrigir sua prova de maneira autônoma, mas não se preocupe, suas respostas foram salvas e o seu professor irá corrigi-la."
+          },
+          include: { answers: true }
+        });
+        return updated;
+      }
     } catch (error) {
       this.logger.error(`Error creating submission: ${error.message}`, error.stack);
       throw error;
@@ -77,7 +104,8 @@ export class SubmissionsService {
         answers: true,
         assessment: {
           include: {
-            questions: true
+            questions: true,
+            instructor: { select: { name: true, title: true } }
           }
         },
         student: true
@@ -104,6 +132,12 @@ export class SubmissionsService {
             course: true,
             classes: {
               select: { name: true }
+            },
+            instructor: {
+              select: {
+                name: true,
+                title: true
+              }
             }
           }
         }

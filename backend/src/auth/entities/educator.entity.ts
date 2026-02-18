@@ -4,6 +4,7 @@ export class Educator {
     id: string;
     email: string;
     name: string;
+    title?: string | null;
     googleId?: string | null;
     password?: string | null;
     role: Role;

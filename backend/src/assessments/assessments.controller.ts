@@ -19,6 +19,7 @@ export class AssessmentsController {
     // req.user is populated by JwtStrategy validate method
     // We expect { userId: '...', email: '...' }
     const instructorId = req.user.userId;
+    console.log("[AssessmentsController] Creating assessment. DTO:", JSON.stringify(createAssessmentDto, null, 2));
     return this.assessmentsService.create(createAssessmentDto, instructorId);
   }
 
@@ -43,6 +44,12 @@ export class AssessmentsController {
   @UseGuards(AuthGuard('jwt'))
   getStats(@Req() req) {
     return this.assessmentsService.getStats(req.user.userId);
+  }
+
+  @Get('hierarchy')
+  @UseGuards(AuthGuard('jwt'))
+  getHierarchy(@Req() req) {
+    return this.assessmentsService.getHierarchy(req.user.userId);
   }
 
   @Get('hierarchy/institutions')
@@ -142,6 +149,11 @@ export class AssessmentsController {
   remove(@Param('id') id: string) {
     return this.assessmentsService.remove(id);
   }
+
+  @Patch(':id/toggle-status')
+  toggleStatus(@Param('id') id: string) {
+    return this.assessmentsService.toggleStatus(id);
+  }
   @Get(':id/public-info')
   getPublicInfo(@Param('id') id: string) {
     return this.assessmentsService.getPublicInfo(id);
@@ -165,7 +177,7 @@ export class AssessmentsController {
     const authResult = await this.authService.loginStudent(
       enterAssessmentDto.name,
       enterAssessmentDto.email,
-      enterAssessmentDto.phone
+      enterAssessmentDto.password
     );
 
     // Ensure user is linked to assessment
@@ -173,11 +185,20 @@ export class AssessmentsController {
 
     const hasSubmitted = await this.assessmentsService.hasStudentSubmitted(id, authResult.user.id);
 
+    if (!assessment.isActive && !hasSubmitted) {
+      throw new ForbiddenException('Assessment is closed for new submissions.');
+    }
+
     return {
       token: authResult.access_token,
       user: authResult.user,
       assessmentId: id,
       hasSubmitted
     };
+  }
+  @Patch(':id/questions/:questionId/toggle-anulment')
+  @UseGuards(AuthGuard('jwt'))
+  toggleAnulment(@Param('id') id: string, @Param('questionId') questionId: string, @Req() req) {
+    return this.assessmentsService.toggleQuestionAnulment(questionId, req.user.userId);
   }
 }

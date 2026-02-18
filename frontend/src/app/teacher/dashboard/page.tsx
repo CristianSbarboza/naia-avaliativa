@@ -10,7 +10,8 @@ import {
     School,
     BookOpen,
     Filter,
-    Plus
+    Plus,
+    Power
 } from "lucide-react"
 import Link from "next/link"
 
@@ -129,6 +130,23 @@ export default function DashboardPage() {
         }
     }
 
+    const handleToggleStatus = async (e: React.MouseEvent, id: string) => {
+        e.preventDefault() // Prevent card click
+        e.stopPropagation()
+        try {
+            const token = localStorage.getItem("token")
+            await api.patch(`/assessments/${id}/toggle-status`, {}, {
+                headers: { Authorization: `Bearer ${token}` }
+            })
+            // Refresh list locally
+            setAssessments(prev => prev.map(a =>
+                a.id === id ? { ...a, isActive: !a.isActive } : a
+            ))
+        } catch (error) {
+            console.error("Error toggling status", error)
+        }
+    }
+
     if (loading) return <div className="p-8">Carregando...</div>
 
     return (
@@ -160,17 +178,7 @@ export default function DashboardPage() {
                         </CardContent>
                     </Card>
                 </Link>
-                <Link href="/teacher/dashboard/students">
-                    <Card className="hover:bg-muted/50 transition-colors cursor-pointer h-full">
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">Alunos Alcançados</CardTitle>
-                            <Users className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{stats?.students || 0}</div>
-                        </CardContent>
-                    </Card>
-                </Link>
+
                 <Link href="/teacher/dashboard/institutions">
                     <Card className="hover:bg-muted/50 transition-colors cursor-pointer h-full">
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -258,21 +266,35 @@ export default function DashboardPage() {
             <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
                 {assessments.map((assessment) => (
                     <Link href={`/teacher/dashboard/assessments/${assessment.id}`} key={assessment.id}>
-                        <Card className="hover:shadow-lg transition-all cursor-pointer group overflow-hidden border-t-4 border-t-primary h-full">
+                        <Card className={`hover:shadow-lg transition-all cursor-pointer group overflow-hidden border-t-4 h-full relative ${assessment.isActive ? 'border-t-primary' : 'border-t-gray-400 grayscale opacity-80'}`}>
                             {assessment.bannerUrl && (
                                 <div className="h-32 w-full bg-cover bg-center" style={{ backgroundImage: `url(${assessment.bannerUrl})` }} />
                             )}
                             <CardHeader>
                                 <div className="flex justify-between items-start">
                                     <div>
-                                        <CardTitle className="text-xl group-hover:text-primary transition-colors">{assessment.title}</CardTitle>
+                                        <CardTitle className="text-xl group-hover:text-primary transition-colors flex items-center gap-2">
+                                            {assessment.title}
+                                            {!assessment.isActive && <span className="text-xs bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full">Inativa</span>}
+                                        </CardTitle>
                                         <p className="text-xs text-muted-foreground mt-1">{assessment.institution} • {assessment.course}</p>
                                     </div>
-                                    {assessment.isPublic ? (
-                                        <span className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full dark:bg-green-900 dark:text-green-100">Pública</span>
-                                    ) : (
-                                        <span className="bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded-full dark:bg-yellow-900 dark:text-yellow-100">Privada</span>
-                                    )}
+                                    <div className="flex flex-col gap-2 items-end">
+                                        {assessment.isPublic ? (
+                                            <span className="bg-green-100 text-green-800 text-xs px-2 py-1 rounded-full dark:bg-green-900 dark:text-green-100">Pública</span>
+                                        ) : (
+                                            <span className="bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded-full dark:bg-yellow-900 dark:text-yellow-100">Privada</span>
+                                        )}
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className={`h-6 w-6 p-0 rounded-full ${assessment.isActive ? 'text-green-600 hover:text-red-600 hover:bg-red-50' : 'text-gray-400 hover:text-green-600 hover:bg-green-50'}`}
+                                            onClick={(e) => handleToggleStatus(e, assessment.id)}
+                                            title={assessment.isActive ? "Desativar" : "Ativar"}
+                                        >
+                                            <Power className="h-4 w-4" />
+                                        </Button>
+                                    </div>
                                 </div>
                             </CardHeader>
                             <CardContent>

@@ -69,30 +69,49 @@ export class AuthService {
 
     // --- Student Logic (Quick Access) ---
 
-    async loginStudent(name: string, email: string, phone: string) {
+    async loginStudent(name: string, email: string, passwordOrPhone: string) {
         let student = await this.prisma.student.findUnique({ where: { email } });
 
+        // Helper to normalize phone numbers (remove non-digits)
         const normalize = (str: string) => str?.replace(/\D/g, '') || '';
-        const inputPhone = normalize(phone);
+        const inputCredential = passwordOrPhone; // In legacy flow this is phone, in new flow this is password (which is phone)
 
         if (student) {
-            // Validate Phone
-            const storedPhone = normalize(student.phone || '');
-            if (storedPhone !== inputPhone) {
-                console.log(`[AuthService] Phone mismatch for ${email}. Stored: ${storedPhone}, Input: ${inputPhone}`);
-                throw new UnauthorizedException('Dados inválidos. Verifique se o telefone corresponde ao cadastro.');
+            if (student.password) {
+                // New Flow: Check Password
+                const isMatch = await bcrypt.compare(inputCredential, student.password);
+                if (!isMatch) {
+                    // Check if it's the raw phone (maybe migration didn't happen or specific case?)
+                    // If input matches phone exactly (legacy check fallback? No, secure by default)
+                    throw new UnauthorizedException('Credenciais inválidas.');
+                }
+            } else {
+                // Migration Flow: User has no password yet. Check if input matches stored phone.
+                const storedPhone = normalize(student.phone || '');
+                const inputPhone = normalize(inputCredential);
+
+                if (storedPhone && storedPhone === inputPhone) {
+                    // Match! Hash it and save as password
+                    const hashedPassword = await bcrypt.hash(inputCredential, 10);
+                    await this.prisma.student.update({
+                        where: { id: student.id },
+                        data: { password: hashedPassword }
+                    });
+                } else {
+                    throw new UnauthorizedException('Credenciais inválidas. Verifique se o telefone corresponde ao cadastro.');
+                }
             }
-            // Update name/socialName if needed? Maybe not on login.
         } else {
-            // Auto-register student? 
-            // Usually students are added by educators. 
-            // If we allow self-registration here, they are orphans (no class).
-            // Let's allow it for "Public Assessments" flow or just create the record.
+            // Registration Flow (e.g. via Assessment Entry)
+            // Save the phone/password as hashed password
+            const hashedPassword = await bcrypt.hash(inputCredential, 10);
+
             student = await this.prisma.student.create({
                 data: {
                     email,
                     name,
-                    phone,
+                    phone: inputCredential, // Store raw input as phone for record? Or assume it's phone?
+                    password: hashedPassword,
                     role: 'STUDENT'
                 }
             });
@@ -105,7 +124,8 @@ export class AuthService {
                 id: student.id,
                 name: student.name,
                 email: student.email,
-                role: 'STUDENT'
+                role: 'STUDENT',
+                mustChangePassword: student.mustChangePassword
             }
         };
     }
@@ -138,5 +158,73 @@ export class AuthService {
             // If Promise<Educator> requires 'password' property (optional?), then it works. 
             // In Entity, password is optional 'password?: string | null'. So Omit is fine if we allow undefined.
         }
+    }
+    async updateProfile(userId: string, data: { title?: string, name?: string, password?: string, socialName?: string, role?: string }) {
+        // Determine if user is Student or Educator based on role passed or try both (not ideal)
+        // Better: require role to be known. We have it in JWT payload usually.
+        // For now, let's assume we can try to find in Student first if we don't have role, or use the role if passed.
+        // Actually, getProfile uses role. updateProfile should too.
+
+        let role = data.role;
+        if (!role) {
+            // Fallback or Error? Controller should pass it from Req.user
+            // Let's assume we just try to update Educator if no role, for backward compat, OR check ID.
+            // But IDs are UUIDs, could collide? No, but distinct tables.
+            // Let's rely on Controller passing the role from the JWT.
+        }
+
+        if (role === 'STUDENT') {
+            const student = await this.prisma.student.findUnique({ where: { id: userId } });
+            if (!student) throw new UnauthorizedException('Student not found');
+
+            const updateData: any = {};
+            if (data.name) updateData.name = data.name;
+            if (data.socialName !== undefined) updateData.socialName = data.socialName;
+            if (data.password) {
+                updateData.password = await bcrypt.hash(data.password, 10);
+            }
+
+            const updated = await this.prisma.student.update({
+                where: { id: userId },
+                data: updateData
+            });
+            return updated;
+        } else {
+            // Educator logic
+            const educator = await this.prisma.educator.findUnique({ where: { id: userId } });
+            if (!educator) throw new UnauthorizedException('User not found');
+
+            const updateData: any = {};
+            if (data.title !== undefined) updateData.title = data.title;
+            if (data.name) updateData.name = data.name;
+            if (data.password) {
+                updateData.password = await bcrypt.hash(data.password, 10);
+            }
+
+            const updated = await this.prisma.educator.update({
+                where: { id: userId },
+                data: updateData
+            });
+
+            const { password, ...result } = updated;
+            return result;
+        }
+    }
+
+    async changeStudentPassword(userId: string, newPass: string) {
+        const student = await this.prisma.student.findUnique({ where: { id: userId } });
+        if (!student) throw new UnauthorizedException('Student not found');
+
+        const hashedPassword = await bcrypt.hash(newPass, 10);
+
+        await this.prisma.student.update({
+            where: { id: userId },
+            data: {
+                password: hashedPassword,
+                mustChangePassword: false
+            }
+        });
+
+        return { message: 'Password updated successfully' };
     }
 }
