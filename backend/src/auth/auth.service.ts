@@ -102,19 +102,7 @@ export class AuthService {
                 }
             }
         } else {
-            // Registration Flow (e.g. via Assessment Entry)
-            // Save the phone/password as hashed password
-            const hashedPassword = await bcrypt.hash(inputCredential, 10);
-
-            student = await this.prisma.student.create({
-                data: {
-                    email,
-                    name,
-                    phone: inputCredential, // Store raw input as phone for record? Or assume it's phone?
-                    password: hashedPassword,
-                    role: 'STUDENT'
-                }
-            });
+            throw new UnauthorizedException('Estudante não encontrado. Verifique com seu professor se você foi cadastrado.');
         }
 
         const payload = { sub: student.id, email: student.email, role: 'STUDENT' };

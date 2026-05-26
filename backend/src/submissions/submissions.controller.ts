@@ -3,6 +3,9 @@ import { SubmissionsService } from './submissions.service';
 import { CreateSubmissionDto } from './dto/create-submission.dto';
 import { UpdateSubmissionDto } from './dto/update-submission.dto';
 import { AuthGuard } from '@nestjs/passport';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Role } from '@prisma/client';
 
 @Controller('submissions')
 export class SubmissionsController {
@@ -23,27 +26,35 @@ export class SubmissionsController {
   }
 
   @Get()
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.EDUCATOR, Role.ADMIN)
   findAll() {
     return this.submissionsService.findAll();
   }
 
   @Get(':id')
+  @UseGuards(AuthGuard('jwt'))
   findOne(@Param('id') id: string) {
     return this.submissionsService.findOne(id);
   }
 
   @Patch(':id')
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.EDUCATOR, Role.ADMIN)
   update(@Param('id') id: string, @Body() updateSubmissionDto: UpdateSubmissionDto) {
     return this.submissionsService.update(id, updateSubmissionDto);
   }
 
   @Patch(':id/score')
-  @UseGuards(AuthGuard('jwt'))
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.EDUCATOR, Role.ADMIN)
   updateScore(@Param('id') id: string, @Body('score') score: number) {
     return this.submissionsService.updateScore(id, score);
   }
 
   @Delete(':id')
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.EDUCATOR, Role.ADMIN)
   remove(@Param('id') id: string) {
     return this.submissionsService.remove(id);
   }

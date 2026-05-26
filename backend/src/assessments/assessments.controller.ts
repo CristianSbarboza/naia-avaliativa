@@ -5,6 +5,9 @@ import { CreateAssessmentDto } from './dto/create-assessment.dto';
 import { UpdateAssessmentDto } from './dto/update-assessment.dto';
 import { EnterAssessmentDto } from './dto/enter-assessment.dto';
 import { AuthGuard } from '@nestjs/passport';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Role } from '@prisma/client';
 
 @Controller('assessments')
 export class AssessmentsController {
@@ -141,16 +144,22 @@ export class AssessmentsController {
   }
 
   @Patch(':id')
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.EDUCATOR, Role.ADMIN)
   update(@Param('id') id: string, @Body() updateAssessmentDto: UpdateAssessmentDto) {
     return this.assessmentsService.update(id, updateAssessmentDto);
   }
 
   @Delete(':id')
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.EDUCATOR, Role.ADMIN)
   remove(@Param('id') id: string) {
     return this.assessmentsService.remove(id);
   }
 
   @Patch(':id/toggle-status')
+  @UseGuards(AuthGuard('jwt'), RolesGuard)
+  @Roles(Role.EDUCATOR, Role.ADMIN)
   toggleStatus(@Param('id') id: string) {
     return this.assessmentsService.toggleStatus(id);
   }
